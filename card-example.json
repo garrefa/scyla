@@ -1,0 +1,120 @@
+{
+  "title": "ABC-415: intake configuration screen",
+  "issue": "ABC-415",
+  "workspace": "my-project",
+  "status": "waiting",
+  "about": "A Builder needs a screen to say how work reaches a workflow: by email, by a web address, or on a schedule. The engine already supports all three, but nobody can set them up from the product.\n\nYour answers decide what the first version of the screen does.",
+  "stops": "Your answers approve the screen only. They don't approve a staging release.",
+  "context": [
+    {
+      "title": "What works today",
+      "text": "| Way in | Engine | Screen |\n|---|---|---|\n| Email | Ready | Missing |\n| Web address | Ready | Missing |\n| Schedule | Ready | Missing |\n\nUntil the screen exists, a Builder asks us to change the database by hand."
+    },
+    {
+      "title": "What you asked for",
+      "quote": "A Builder should never need us to connect a workflow."
+    }
+  ],
+  "questions": [
+    {
+      "question": "When should a change on this screen take effect?",
+      "about": "A Builder edits a workflow as a **draft** and then publishes it. The intake settings can follow the same two steps, or change at once.",
+      "words": [{ "term": "Publish", "meaning": "The step that makes a draft the version that runs." }],
+      "options": [
+        {
+          "answer": "Only when the Builder publishes",
+          "means": "Changes wait in the draft, like every other change to the workflow.",
+          "work": "**3 to 4 h** · 6 files · 1 PR",
+          "impact": "**Low.** It uses the draft and publish steps that exist.",
+          "aws_cost": { "monthly": "US$0", "one_off": "US$0" },
+          "pros": ["One rule for the whole workflow", "A half-finished change never receives real work"],
+          "cons": ["Turning an address off takes two steps"],
+          "use_when": "Builders prepare changes before they go live.",
+          "not_when": "An address must stop within seconds.",
+          "example": "1. The Builder adds a schedule for Monday at 9:00.\n2. The running version doesn't change.\n3. The Builder publishes, and the schedule starts."
+        },
+        {
+          "answer": "As soon as the Builder saves",
+          "means": "The intake changes at once, and the rest of the workflow still waits for Publish.",
+          "work": "**5 to 6 h** · 9 files · 1 PR",
+          "impact": "**Medium.** Intake settings move out of the draft into their own table.",
+          "aws_cost": { "monthly": "US$0", "one_off": "US$0" },
+          "pros": ["An address can be turned off at once"],
+          "cons": ["Two rules on one screen", "New work can reach an old version of the workflow"],
+          "use_when": "Intake changes often and the workflow rarely does.",
+          "not_when": "The new intake needs the new steps to work.",
+          "example": "1. The Builder adds a schedule for Monday at 9:00.\n2. It starts at once, with the old version of the steps."
+        }
+      ],
+      "recommend": 1,
+      "why": "One rule is easier to learn, and it's less work. Choose the second if turning an address off quickly matters more."
+    },
+    {
+      "question": "Who can see the secret of a web address?",
+      "about": "Each web address has a secret that the sending system must include. Anyone with the secret can send work in.",
+      "options": [
+        {
+          "answer": "Show it once, when it's created",
+          "means": "After that, a Builder can only make a new one.",
+          "work": "**1 h** · 2 files · same PR",
+          "impact": "**None.** Publish already returns each new secret once.",
+          "aws_cost": { "monthly": "US$0", "one_off": "US$0" },
+          "pros": ["Nobody can read it later", "No new access check"],
+          "cons": ["A lost secret means making a new one"],
+          "use_when": "The secret goes straight into the other system.",
+          "example": "The Builder publishes, copies the secret and closes the window. Opening the screen again shows only the last four characters.",
+          "code": "{ \"address\": \"https://in.example.com/a1b2\", \"secret_ends_with\": \"9f3c\" }"
+        },
+        {
+          "answer": "Let a Manager show it again",
+          "means": "A Manager can show the stored secret at any time.",
+          "work": "**3 h** · 5 files · same PR",
+          "impact": "**Medium.** Adds a route that reads a secret, with a role check and an audit entry.",
+          "aws_cost": { "monthly": "under US$1", "one_off": "US$0" },
+          "pros": ["No need to change the other system after a lost secret"],
+          "cons": ["One more way for a secret to leak"],
+          "use_when": "The other system is hard to change.",
+          "example": "The Builder loses the secret. The Manager opens the screen, selects Show, and the audit log records it."
+        }
+      ],
+      "recommend": 1,
+      "why": "It's the safer habit and it's already built. The second is better only when changing the other system is hard."
+    },
+    {
+      "question": "Should the first version include schedules?",
+      "about": "Email and web addresses share one form. A schedule needs its own, with days, times and a time zone.",
+      "options": [
+        {
+          "answer": "Yes, include all three",
+          "means": "The screen is complete in its first version.",
+          "work": "**+3 h** · 3 more files",
+          "impact": "**Low.** The engine already runs schedules.",
+          "aws_cost": { "monthly": "US$0", "one_off": "US$0" },
+          "pros": ["Builders stop asking us for any intake change"],
+          "cons": ["The screen arrives a little later"],
+          "use_when": "Schedules are already in use.",
+          "example": "The Builder sets a workflow to run every Monday at 9:00, São Paulo time."
+        },
+        {
+          "answer": "No, add schedules later",
+          "means": "Email and web addresses first, then schedules in their own PR.",
+          "work": "**+4 h** later · 1 more PR",
+          "impact": "**None** now.",
+          "aws_cost": { "monthly": "US$0", "one_off": "US$0" },
+          "pros": ["A smaller first PR"],
+          "cons": ["We keep setting schedules by hand until then"],
+          "use_when": "Email is urgent and schedules can wait.",
+          "example": "The Builder sets up email alone, and still asks us for the Monday schedule."
+        }
+      ],
+      "recommend": 1,
+      "why": "Three hours now avoids a second PR and the manual work in between."
+    }
+  ],
+  "background": {
+    "checked": ["The engine runs all three ways in on staging."],
+    "ruled_out": ["One screen per way in. The Builder would have to look in three places."],
+    "assumptions": ["Only a Builder or a Manager opens this screen."]
+  },
+  "links": [{ "label": "PR", "url": "https://github.com/example/my-project/pull/322" }]
+}

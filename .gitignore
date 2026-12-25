@@ -1,0 +1,15 @@
+node_modules/
+.next/
+next-env.d.ts
+tsconfig.tsbuildinfo
+# cards, answers and the dashboard key
+data/
+# local tool state
+.claude/
+.impeccable/
+# not part of the dashboard: the PR report, its site, and old mockups
+pr-metrics/
+.site/
+design/
+# your own top-row widgets; widgets/public/ is shared
+widgets/personal/

@@ -1,0 +1,182 @@
+@font-face {
+  font-family: "Sora";
+  src: url("../fonts/Sora-Variable.woff2") format("woff2-variations");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/Inter-Variable.woff2") format("woff2-variations");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/Inter-Latin.woff2") format("woff2-variations");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0131, U+0152-0153, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+20AC, U+2122, U+2190-2193, U+2212, U+25CF;
+}
+
+:root {
+  color-scheme: light;
+
+  --oh-font-display: "Sora", "Avenir Next", "Segoe UI", sans-serif;
+  --oh-font-body: "Inter", "Segoe UI", Roboto, sans-serif;
+  --oh-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --oh-display-1: 700 4rem/1 var(--oh-font-display);
+  --oh-display-2: 600 2.5rem/1.1 var(--oh-font-display);
+  --oh-heading: 600 1.75rem/1.214 var(--oh-font-display);
+  --oh-body-large: 400 1.25rem/1.5 var(--oh-font-body);
+  --oh-body: 400 1rem/1.5 var(--oh-font-body);
+  --oh-ui: 600 0.875rem/1.286 var(--oh-font-body);
+  --oh-caption: 400 0.75rem/1.5 var(--oh-font-body);
+
+  --oh-bg: #FFFFFF;
+  --oh-surface: #F1F5FA;
+  --oh-text: #0F1622;
+  --oh-muted: #56637A;
+  --oh-primary: #8125E8;
+  --oh-human: #007589;
+  --oh-line: #D8E0EB;
+  --oh-field-line: #7D8BA1;
+  --oh-on-primary: #FFFFFF;
+  --oh-danger: #C4203F;
+  --oh-on-danger: #FFFFFF;
+  --oh-info: #1F5FCC;
+  --oh-success: #17794A;
+  --oh-warning: #94580A;
+  --oh-admin: #F5B400;
+  --oh-graph-1: #257DE0;
+  --oh-graph-2: #F47230;
+  --oh-graph-3: #00B894;
+  --oh-graph-4: #F2A600;
+  --oh-graph-5: #EE7FAC;
+
+  --oh-radius-small: 6px;
+  --oh-radius-medium: 10px;
+  --oh-radius-large: 16px;
+  --oh-radius-block: 28px;
+  --oh-radius-pill: 99px;
+
+  --oh-space-8: 8px;
+  --oh-space-12: 12px;
+  --oh-space-14: 14px;
+  --oh-space-16: 16px;
+  --oh-space-20: 20px;
+  --oh-space-24: 24px;
+  --oh-space-28: 28px;
+
+  --oh-shadow-raised: 0 20px 48px -20px rgba(0, 0, 0, .28);
+  --oh-shadow-control: 0 1px 3px rgba(0, 0, 0, .14);
+
+  --oh-motion-fast: 120ms;
+  --oh-motion: 200ms;
+  --oh-motion-slow: 400ms;
+  --oh-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --oh-bg: #FFFFFF;
+  --oh-surface: #F1F5FA;
+  --oh-text: #0F1622;
+  --oh-muted: #56637A;
+  --oh-primary: #8125E8;
+  --oh-human: #007589;
+  --oh-line: #D8E0EB;
+  --oh-field-line: #7D8BA1;
+  --oh-on-primary: #FFFFFF;
+  --oh-danger: #C4203F;
+  --oh-on-danger: #FFFFFF;
+  --oh-info: #1F5FCC;
+  --oh-success: #17794A;
+  --oh-warning: #94580A;
+  --oh-admin: #F5B400;
+  --oh-graph-1: #257DE0;
+  --oh-graph-2: #F47230;
+  --oh-graph-3: #00B894;
+  --oh-graph-4: #F2A600;
+  --oh-graph-5: #EE7FAC;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --oh-bg: #090D14;
+    --oh-surface: #131A25;
+    --oh-text: #F1F5FA;
+    --oh-muted: #9AA7BA;
+    --oh-primary: #A68CFF;
+    --oh-human: #67D9E8;
+    --oh-line: #263445;
+    --oh-field-line: #5A6B82;
+    --oh-on-primary: #12063A;
+    --oh-danger: #FF8F85;
+    --oh-on-danger: #3A0612;
+    --oh-info: #7FB2FF;
+    --oh-success: #6FDB9F;
+    --oh-warning: #F2B655;
+    --oh-admin: #F5B400;
+    --oh-graph-1: #338CED;
+    --oh-graph-2: #E76624;
+    --oh-graph-3: #00A888;
+    --oh-graph-4: #D28E05;
+    --oh-graph-5: #E24D8B;
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --oh-bg: #090D14;
+  --oh-surface: #131A25;
+  --oh-text: #F1F5FA;
+  --oh-muted: #9AA7BA;
+  --oh-primary: #A68CFF;
+  --oh-human: #67D9E8;
+  --oh-line: #263445;
+  --oh-field-line: #5A6B82;
+  --oh-on-primary: #12063A;
+  --oh-danger: #FF8F85;
+  --oh-on-danger: #3A0612;
+  --oh-info: #7FB2FF;
+  --oh-success: #6FDB9F;
+  --oh-warning: #F2B655;
+  --oh-admin: #F5B400;
+  --oh-graph-1: #338CED;
+  --oh-graph-2: #E76624;
+  --oh-graph-3: #00A888;
+  --oh-graph-4: #D28E05;
+  --oh-graph-5: #E24D8B;
+}
+
+@keyframes oh-fade-in { from { opacity: 0; } }
+@keyframes oh-fade-out { to { opacity: 0; } }
+@keyframes oh-settle { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes oh-shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); }
+                      60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes oh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="fade"] { animation: oh-fade-in var(--oh-motion) var(--oh-ease); }
+  [data-motion="settle"] { animation: oh-settle var(--oh-motion) var(--oh-ease); }
+  [data-motion="fade-out"] { animation: oh-fade-out var(--oh-motion-fast) ease-in forwards; }
+  [data-shake] { animation: oh-shake var(--oh-motion-slow) ease-in-out; }
+  [data-slot="spinner"] { animation: oh-spin .8s linear infinite; }
+}
+
+@layer base {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--oh-muted) 50%, transparent) transparent; }
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+    ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: var(--oh-radius-pill);
+                                background: color-mix(in srgb, var(--oh-muted) 50%, transparent) padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--oh-muted); }
+    ::-webkit-scrollbar-corner { background: transparent; }
+  }
+}

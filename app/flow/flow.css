@@ -1,0 +1,114 @@
+/* the Flow page; everything sits under .flowpage, and shared pieces (tag, btn, table, fold, skeleton) come from globals.css */
+.flowpage {
+  max-width: 82rem;
+  h1 { color: var(--oh-primary); font: 600 1.5rem/1.1 var(--oh-font-display); letter-spacing: -.03em; }
+  h2 { font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
+  h2:focus-visible { outline: 0; }
+  a { color: var(--oh-primary); }
+  a:focus-visible { color: var(--oh-text); }
+
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 0 var(--oh-space-16); box-shadow: inset 0 -1px 0 var(--oh-line); }
+  .tabs button { flex: none; min-height: 44px; padding: 8px var(--oh-space-14); border: 1px solid transparent; border-radius: var(--oh-radius-medium) var(--oh-radius-medium) 0 0; background-color: transparent; color: var(--oh-muted); font: var(--oh-ui); font-weight: 400; cursor: pointer; }
+  .tabs button:is(:hover, :focus-visible) { color: var(--oh-text); }
+  .tabs button:focus-visible { outline-offset: -2px; }
+  .tabs button[aria-selected="true"] { border-color: var(--oh-line) var(--oh-line) var(--oh-bg); background-color: var(--oh-bg); color: var(--oh-text); font-weight: 600; }
+
+  .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-28); }
+  .part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-14); }
+  .start { justify-self: start; }
+  .small-text { font: var(--oh-caption); color: var(--oh-muted); overflow-wrap: anywhere; }
+  .block-text { display: block; }
+  .err { display: flex; align-items: center; gap: var(--oh-space-8); }
+
+  .facts-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--oh-space-12); }
+  .fact { display: grid; align-content: start; gap: 4px; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+  .fact b, .side b { font: 600 1.25rem/1.2 var(--oh-font-body); font-variant-numeric: tabular-nums; }
+  .fact span { font: var(--oh-caption); color: var(--oh-muted); }
+
+  .items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-8); }
+  .item { display: flex; align-items: center; gap: var(--oh-space-14); padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+  .item.stack { flex-direction: column; align-items: stretch; }
+  .main { display: grid; flex: 1; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  .main strong { font: var(--oh-ui); }
+  .place { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 1px solid var(--oh-line); border-radius: var(--oh-radius-pill); font: var(--oh-ui); font-variant-numeric: tabular-nums; }
+  .side { display: grid; flex: none; justify-items: end; gap: 4px; }
+  .session { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--oh-space-14); max-width: 13rem; }
+  .session [role="status"] { flex-basis: 100%; text-align: right; }
+  .open { display: inline-flex; flex: none; align-items: center; min-height: 44px; font: var(--oh-ui); }
+
+  .st { display: inline-flex; align-items: center; gap: 6px; font: var(--oh-caption); font-weight: 600; color: var(--oh-muted); }
+  .st .icon { width: 16px; height: 16px; }
+  .st.ok { color: var(--oh-success); }
+  .st.warn { color: var(--oh-warning); }
+  .st.bad { color: var(--oh-danger); }
+  .st.info { color: var(--oh-info); }
+  .st.human { color: var(--oh-human); }
+
+  :is(select, input) { min-height: 44px; padding: 8px var(--oh-space-14); border: 1px solid var(--oh-field-line); border-radius: var(--oh-radius-medium); background: var(--oh-bg); color: var(--oh-text); font: var(--oh-body); }
+  select {
+    appearance: none; padding-right: 44px; cursor: pointer;
+    /* two halves of a chevron, 16px in from the border like the text on the other side */
+    background-image: linear-gradient(45deg, transparent 50%, var(--oh-muted) 50%, var(--oh-muted) 65%, transparent 65%), linear-gradient(-45deg, transparent 50%, var(--oh-muted) 50%, var(--oh-muted) 65%, transparent 65%);
+    background-position: right 22px center, right 16px center; background-size: 6px 6px; background-repeat: no-repeat;
+  }
+  input[aria-invalid="true"] { border-color: var(--oh-danger); }
+  .fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--oh-space-12); }
+  .fields label { display: grid; gap: var(--oh-space-8); font: var(--oh-ui); }
+
+  .table { padding: 0 2px; }
+  .table:focus-visible { outline-offset: -2px; }
+  :is(td, th) { vertical-align: middle; }
+  :is(th, td).right { white-space: nowrap; }
+  td .st + .st, td .link + .st { margin-left: var(--oh-space-12); }
+  .link { min-height: 44px; padding: 0; border: 0; background-color: transparent; color: var(--oh-primary); font: var(--oh-ui); text-align: left; cursor: pointer; }
+  .link:is(:focus-visible, [aria-pressed="true"]) { color: var(--oh-text); }
+  .sort { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background-color: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .sort .icon { width: 14px; height: 14px; opacity: 0; }
+  .sort:is(:hover, :focus-visible) .icon { opacity: .5; }
+  .sort.on { color: var(--oh-text); }
+  .sort.on .icon { opacity: 1; }
+  .sort.up .icon { rotate: 180deg; }
+  .share { width: 25%; min-width: 6rem; }
+
+  .phases { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oh-space-8); }
+  .phases li { display: inline-flex; align-items: center; gap: var(--oh-space-8); padding: 8px 14px; border: 1px solid var(--oh-line); border-radius: var(--oh-radius-pill); font: var(--oh-ui); color: var(--oh-muted); }
+  .phases :is(.past, .now) { color: var(--oh-text); }
+  .phases .now { background: var(--oh-surface); }
+  .phases .icon { width: 16px; height: 16px; }
+
+  .timeline h3 { padding: var(--oh-space-14) 0 var(--oh-space-8); font: var(--oh-ui); }
+  .run { display: grid; grid-template-columns: 3rem minmax(12rem, 20rem) minmax(6rem, 1fr) 6rem 9rem; align-items: center; gap: var(--oh-space-14); min-height: 44px; padding: var(--oh-space-8) 0; border-bottom: 1px solid var(--oh-line); font: var(--oh-ui); font-weight: 400; }
+  .run time { color: var(--oh-muted); font-variant-numeric: tabular-nums; }
+  .run b { margin-right: var(--oh-space-8); font-weight: 600; }
+  .len { text-align: right; font-variant-numeric: tabular-nums; }
+  .track { display: block; position: relative; height: 12px; border-radius: var(--oh-radius-pill); background: var(--oh-surface); overflow: hidden; }
+  .track i { position: absolute; top: 0; height: 100%; min-width: 4px; border-radius: var(--oh-radius-pill); background: color-mix(in oklab, var(--oh-muted) 70%, var(--oh-bg)); }
+  .track i.human { background: var(--oh-human); }
+
+  .graph { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-14); margin: 0; }
+  .graph svg:not(.icon) { display: block; width: 100%; height: auto; }
+  .graph figcaption { display: flex; flex-wrap: wrap; gap: var(--oh-space-12); font: var(--oh-caption); color: var(--oh-muted); }
+  .graph figcaption i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: var(--oh-radius-pill); vertical-align: -2px; }
+  .graph i.g1 { background: var(--oh-graph-1); }
+  .graph i.g2 { background: var(--oh-graph-2); }
+  .graph text { font: 400 12px var(--oh-font-body); fill: var(--oh-muted); }
+  .graph line { stroke: var(--oh-line); }
+  .graph path[class] { fill: none; stroke-width: 2; }
+  .graph path.g1 { stroke: var(--oh-graph-1); }
+  .graph path.g2 { stroke: var(--oh-graph-2); stroke-dasharray: 5 4; }
+  .graph circle.g1 { fill: var(--oh-graph-1); }
+  .graph circle.g2 { fill: var(--oh-graph-2); }
+}
+@container (width < 768px) {
+  .flowpage {
+    .item:not(.stack) { flex-wrap: wrap; }
+    .item .main { flex-basis: calc(100% - 60px); }
+    .item .side { margin-right: auto; justify-items: start; }
+    .session { max-width: none; }
+    .run { grid-template-columns: 3rem minmax(0, 1fr) auto; }
+    .run .track { grid-column: 2 / -1; order: 5; }
+    .run > .st { grid-column: 2 / -1; order: 6; }
+    .graph { overflow-x: auto; }
+    .graph svg:not(.icon) { min-width: 36rem; }
+  }
+}

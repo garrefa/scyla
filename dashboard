@@ -1,0 +1,684 @@
+#!/usr/bin/env python3
+"""Sessions dashboard CLI: each Claude session keeps one card; the owner answers on the website.
+
+  dashboard set <session> --title T --status waiting|working|done [--issue ODD-1] [--link "Label=url"]...
+                [--sub "name:status:note"]... [--workspace W]
+    waiting, one question:  --about SITUATION --needs QUESTION
+                            --option "ANSWER :: WHAT IT MEANS"... --recommend N --why REASON
+      details per option, N is the option's number:
+        --work 'N=hours, files'  --impact 'N=on what is built'  --aws-cost 'N=per month :: one-off'
+        --pro 'N=..'...  --con 'N=..'...  --use-when 'N=..'  --not-when 'N=..'
+        --example 'N=..'  --code 'N=..'  --note 'N=..'
+      background: --checked ..  --ruled-out ..  --assumption ..  (each repeatable)
+    waiting, with a decision page:  --about SITUATION --needs SUMMARY --decision PAGE
+      PAGE: the page's .html file, built by the oh-brand page generator, inside the decision-docs folder
+      (../decision-docs beside this folder). The owner opens it on the card and sends its prompt from it.
+    any status: --command COMMAND...  one command each, in order; every one gets its own copy button
+    quotes, $ or backticks in the text: send the flags on stdin, one per line. Nothing is escaped or expanded:
+      dashboard set <session> --stdin <<'CARD'
+      --title It's "quoted"
+      --code 1=first line
+        a line that doesn't start with -- continues the value above
+      CARD
+  dashboard card <session> [FILE]
+    one card from a JSON file, or from stdin without FILE. It holds everything the owner needs to decide:
+    the situation, context, every question with its options, and commands. card-example.json, in this folder,
+    shows the format. Required: title; and when status is "waiting" (the default), about and questions.
+      question: question, options (2 or more), recommend (the option's number, from 1), why; also about, words
+      option:   answer, means; also work, impact, aws_cost, pros, cons, use_when, not_when, example, code, note
+    "decision": a decision page file (as for set --decision) instead of questions.
+    Text can hold `code`, **bold**, [links](https://...), lists, quotes and tables. There are no length limits.
+  dashboard step <issue>[,<issue>...] <step> start|done|failed|skipped [--pr N] [--size simple|medium|complex] [--note TEXT]
+    records one step of the agentic flow for the Flow page. A start after a finished run is the next run.
+    steps: STEPS
+    GitLab gives the other steps. "queue" starts when the pull request is ready to merge, and ends by itself at the merge.
+  dashboard queue [PR...] [--priority PR=high|normal|low|parked]...
+    PRs: the merge order, first to merge first; the ones left out follow. Without arguments: print the queue.
+    parked: out of the queue, in a list of its own below it. PR=normal puts it back.
+  dashboard list             print every card
+  dashboard wait <session>   block until the owner answers on the website, print the answer, exit
+  dashboard url              print the website addresses with the owner's key (DASHBOARD_BIND's, when set)
+  dashboard selftest         test this script
+
+The website is the Next.js app in this folder (server.mjs), started by start.sh or npm start.
+"""
+import argparse, contextlib, datetime, json, os, re, secrets, sqlite3, subprocess, sys, time
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("DASHBOARD_DATA") or APP / "data")
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+PORT = int(os.environ.get("DASHBOARD_PORT") or 8792)
+DOCS = Path(os.environ.get("DASHBOARD_DOCS") or APP.parent / "decision-docs")
+
+
+ALL_STEPS = json.loads((APP / "lib" / "steps.json").read_text())
+STEPS = [s["id"] for s in ALL_STEPS if not s.get("auto")]
+ISSUE = re.compile(r"^[A-Z][A-Z0-9]*-\d+$")
+__doc__ = __doc__.replace("STEPS", " ".join(STEPS))
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def name(s):
+    if not NAME.match(s):
+        sys.exit(f"bad session name: {s!r} (lower-case letters, digits and hyphens, at most 40)")
+    return s
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
+def cards():
+    out = []
+    for f in sorted((DATA / "cards").glob("*.json")):
+        try:
+            out.append(json.loads(f.read_text()))
+        except ValueError:
+            pass
+    return out
+
+
+def key():
+    f = DATA / ".key"
+    if not f.exists():
+        write(f, secrets.token_urlsafe(24))
+        f.chmod(0o600)
+    return f.read_text().strip()
+
+
+def workspace(cwd=None):
+    """The main repository's folder name, so a worktree session gets its repo's tag; else the cwd's name."""
+    cwd = Path(cwd or os.getcwd())
+    try:
+        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=cwd,
+                                capture_output=True, text=True, timeout=5)
+        if common.returncode == 0 and common.stdout.strip():
+            return Path(common.stdout.strip()).parent.name
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return cwd.name
+
+
+def tag(w):
+    """A --workspace given as a folder path becomes its repository's name, so a worktree path files under its repo."""
+    return workspace(w) if w and "/" in w else w
+
+
+WAITING_HELP = """A waiting card must explain itself: the owner should not have to look anything up.
+  --about    the situation in plain words: what the issue is about and why it needs a decision
+  --needs    ONE question, or a summary when a decision page holds the questions
+  then either --decision PAGE (the decision page's .html file)
+  or --option "ANSWER :: WHAT IT MEANS" (2 or more), --recommend N (1-based) and --why REASON"""
+
+
+def decision_page(value):
+    """The page's path inside the decision-docs folder; refuses anything but a page the generator built."""
+    p = Path(value).expanduser()
+    p = (p if p.is_absolute() else Path.cwd() / p).resolve()
+    root = DOCS.resolve()
+    if not p.is_relative_to(root) or p.suffix != ".html" or not p.is_file():
+        sys.exit(f"card not saved: decision: give the decision page's .html file, inside {root}")
+    rel = p.relative_to(root).as_posix()
+    head = p.read_text(errors="replace")[:4000]
+    if not all(re.fullmatch(r"[\w-][\w.-]*", part) for part in rel.split("/")) or 'data-page-type="decision"' not in head:
+        sys.exit("card not saved: decision: not a decision page built by the oh-brand page generator (oh-decision-html)")
+    return rel
+
+
+def check_waiting(a):
+    """The problem with a waiting card, or None when it explains itself."""
+    if not a.about.strip():
+        return "missing --about"
+    if not a.needs.strip():
+        return "missing --needs"
+    if a.decision:
+        return None
+    if a.needs.count("?") > 1:
+        return "--needs asks more than one question; send them as JSON with `dashboard card` (see card-example.json)"
+    if len(a.option) < 2:
+        return "give 2 or more --option"
+    if any(" :: " not in o or not o.split(" :: ", 1)[1].strip() for o in a.option):
+        return 'write each option as "ANSWER :: WHAT IT MEANS"'
+    if not 1 <= a.recommend <= len(a.option):
+        return "--recommend must be the number of one option (1-based)"
+    if not a.why.strip():
+        return "missing --why for the recommendation"
+    return None
+
+
+ONE = ("work", "impact", "aws_cost", "use_when", "not_when", "example", "code", "note")  # one value per option
+MANY = {"pro": "pros", "con": "cons"}  # repeatable per option
+EXPECTED = ("work", "impact", "aws_cost", "pros", "cons", "use_when")
+
+
+def clean(text):
+    """Drop terminal colours and control characters (tabs and new lines stay), and spaces around the text."""
+    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text.replace("\r\n", "\n"))
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", text).strip()
+
+
+def stdin_args(text, flags):
+    """Turn `--flag value` lines into arguments. Other lines continue the value above, kept as typed."""
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        m = re.match(r"(--[a-z][a-z-]*)(?:[ =](.*))?$", line)
+        if m and m[1] in flags:
+            out.append(f"{m[1]}={m[2] or ''}")
+        elif line.startswith("--"):
+            sys.exit(f"card not saved: line {n}: unknown flag {line.split()[0]}; indent the line if it is part of the text above")
+        elif out:
+            out[-1] += "\n" + line
+        elif line.strip():
+            sys.exit(f"card not saved: line {n}: text before the first --flag")
+    return out
+
+
+def add_details(a, options):
+    """Put each 'N=text' detail on option N."""
+    for field in (*ONE, *MANY):
+        flag = "--" + field.replace("_", "-")
+        for v in getattr(a, field):
+            m = re.match(r"\s*(\d+)\s*=(.*)$", v, re.S)
+            if not m or not 1 <= int(m[1]) <= len(options) or not m[2].strip():
+                sys.exit(f"card not saved: {flag} {v[:60]!r}: write it as 'N=text', where N is an option's number (1 to {len(options)})")
+            o, text = options[int(m[1]) - 1], clean(m[2])
+            if field in MANY:
+                o.setdefault(MANY[field], []).append(text)
+            elif field in o:
+                sys.exit(f"card not saved: {flag} is given twice for option {m[1]}")
+            elif field == "aws_cost":
+                monthly, _, once = text.partition(" :: ")
+                o[field] = {"monthly": monthly.strip(), "one_off": once.strip()}
+            else:
+                o[field] = text
+
+
+APP_ID = re.compile(r"^local_[0-9a-f-]{36}$")
+
+
+def app_session():
+    """The Claude app session running this command: its id and title, or None outside the desktop app."""
+    sid = os.environ.get("CLAUDE_CODE_HOST_SESSION_ID", "")
+    if not APP_ID.match(sid):
+        return None
+    return {"id": sid, "title": str(app_record(sid).get("title") or "")[:120]}
+
+
+def app_record(sid):
+    """What the desktop app keeps about a session; empty when its file can't be read."""
+    # shortcut: reads the desktop app's own session files (not a public format); drops to the id alone if they move
+    for f in (Path.home() / "Library/Application Support/Claude/claude-code-sessions").glob(f"*/*/{sid}.json"):
+        try:
+            return json.loads(f.read_text())
+        except (OSError, ValueError):
+            break
+    return {}
+
+
+def flow_db():
+    DATA.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(DATA / "flow.db", timeout=10, isolation_level=None)
+    db.executescript((APP / "lib" / "flow.sql").read_text())
+    return db
+
+
+def this_session():
+    """The app session that runs this command, and its transcript's id, which joins it to everything else in the database."""
+    app = app_session() or {"id": "", "title": ""}
+    return app, str(app_record(app["id"]).get("cliSessionId") or "") if app["id"] else ""
+
+
+def cmd_step(a):
+    issues = list(dict.fromkeys(a.issue.split(",")))
+    for i in issues:
+        if not ISSUE.match(i):
+            sys.exit(f"step not saved: bad issue {i!r}: write it as ODD-123, or ODD-123,ODD-124")
+    app, cli = this_session()
+    note, at, said = clean(a.note)[:300], now(), []
+    db = flow_db()
+    db.execute("begin immediate")  # two sessions never get the same run number
+    for i in issues:
+        if a.size:
+            db.execute("insert or replace into issue values (?, ?)", (i, a.size))
+        last = db.execute("select id, run, ended, started, cli from step_run where issue = ? and step = ? order by run desc limit 1", (i, a.step)).fetchone()
+        running = last and not last[2]
+        if a.state == "start" and not running:  # a session works on one step at a time, so a forgotten end still gets a time; waiting to merge goes on beside it
+            db.execute("update step_run set ended = ?, result = 'done' where issue = ? and cli = ? and ended is null and step <> 'queue'", (at, i, cli))
+        late = a.state != "start" and last and last[2] and last[3] != last[2] and last[4] == cli  # the end of a step that the next start already ended
+        if a.state == "start" and running:
+            said.append(f"{i} {a.step}: run {last[1]} is already running")
+        elif a.state != "start" and (running or late):
+            db.execute("update step_run set ended = ?, result = ?, note = case when ? = '' then note else ? end, pr = coalesce(?, pr) where id = ?",
+                       (at, a.state, note, note, a.pr, last[0]))
+            said.append(f"{i} {a.step}: run {last[1]} {a.state}")
+        else:
+            run = last[1] + 1 if last else 1
+            end = (None, None) if a.state == "start" else (at, a.state)  # an end without a start has no length
+            db.execute("insert into step_run (issue, step, run, started, ended, result, note, pr, app, title, cli) values (?,?,?,?,?,?,?,?,?,?,?)",
+                       (i, a.step, run, at, *end, note, a.pr, app["id"], app["title"], cli))
+            said.append(f"{i} {a.step}: run {run} {'started' if a.state == 'start' else a.state}")
+    db.execute("commit")
+    db.close()
+    print("\n".join(said))
+
+
+def cmd_queue(a):
+    prios = []
+    for p in a.priority:
+        m = re.fullmatch(r"(\d+)=(high|normal|low|parked)", p)
+        if not m:
+            sys.exit(f"queue not saved: --priority {p!r}: write it as 172=high, 172=normal, 172=low or 172=parked")
+        prios.append((int(m[1]), m[2]))
+    _, cli = this_session()
+    db = flow_db()
+    db.execute("begin immediate")
+    if a.pr:
+        order = list(dict.fromkeys(a.pr))
+        rest = [n for (n,) in db.execute("select pr from queue where place is not null order by place") if n not in order]
+        for place, n in enumerate(order + rest, 1):
+            db.execute("insert into queue (pr, place, cli) values (?, ?, ?) on conflict (pr) do update set place = excluded.place, cli = excluded.cli", (n, place, cli))
+    for n, prio in prios:
+        db.execute("insert into queue (pr, priority, cli) values (?, ?, ?) on conflict (pr) do update set priority = excluded.priority, cli = excluded.cli", (n, prio, cli))
+    db.execute("commit")
+    for n, prio, title in db.execute("""select q.pr, q.priority, coalesce(p.title, '') from queue q left join pr p on p.n = q.pr
+                                               where p.state is null or p.state = 'opened' order by case q.priority when 'high' then 0 when 'normal' then 1 when 'low' then 2 else 3 end, q.place is null, q.place, q.pr"""):
+        print(f"PR#{n} {prio} {title}".rstrip())
+    db.close()
+
+
+def cmd_set(a):
+    for k, v in vars(a).items():
+        if isinstance(v, str):
+            setattr(a, k, clean(v))
+        elif isinstance(v, list):
+            setattr(a, k, [clean(x) for x in v])
+    if any("\n" in c or not c for c in a.command):
+        sys.exit("card not saved: give each --command exactly one line")
+    if a.status == "waiting" and (problem := check_waiting(a)):
+        sys.exit(f"card not saved: {problem}\n\n{WAITING_HELP}")
+    if a.decision:
+        a.decision = decision_page(a.decision)
+    options = [dict(zip(("answer", "means"), (x.strip() for x in o.split(" :: ", 1)))) for o in a.option]
+    add_details(a, options)
+    card = {"session": name(a.session), "workspace": tag(a.workspace) or workspace(), "issue": a.issue,
+            "title": a.title, "status": a.status, "about": a.about, "needs": a.needs, "options": options,
+            "recommend": a.recommend - 1 if options else None, "why": a.why, "decision": a.decision,
+            "app": app_session(), "links": [], "subsessions": [], "commands": a.command,
+            "background": {"checked": a.checked, "ruled_out": a.ruled_out, "assumptions": a.assumption}, "updated": now()}
+    for l in a.link:
+        label, _, url = l.partition("=")
+        card["links"].append({"label": label, "url": url})
+    for s in a.sub:
+        n, _, rest = s.partition(":")
+        st, _, note = rest.partition(":")
+        card["subsessions"].append({"name": n, "status": st, "note": note})
+    save(card, options)
+
+
+def save(card, options):
+    session = card["session"]
+    # an unread answer belongs to the old card; clear it so the next `wait` can't return it for a new question
+    old = take_answer(session)
+    write(DATA / "cards" / f"{session}.json", json.dumps(card, indent=1, ensure_ascii=False))
+    print(f"card saved: {session} ({card['status']}, {card['workspace']})")
+    for o in options:
+        if missing := [f for f in EXPECTED if not o.get(f)]:
+            print(f"Option {o['answer'][:60]!r} has no {', '.join(missing)}. The owner compares options by these, so add them.")
+    if card["status"] == "waiting":
+        print(f"Now run `{APP / 'dashboard'} wait {session}` as a background command, or the owner's answer never reaches you.")
+    if old is not None:
+        print(f"\nAn unread answer for your previous card was cleared. The owner typed:\n\n{old}")
+
+
+# the JSON card: str, [one shape] for a list, or {field: shape}; a field that ends with * is required
+OPTION = {"answer*": str, "means*": str, "work": str, "impact": str, "aws_cost": {"monthly*": str, "one_off": str}, "pros": [str],
+          "cons": [str], "use_when": str, "not_when": str, "example": str, "code": str, "note": str}
+QUESTION = {"question*": str, "about": str, "words": [{"term*": str, "meaning*": str}], "options*": [OPTION], "recommend*": int, "why*": str}
+CARD = {"title*": str, "status": str, "issue": str, "workspace": str, "about": str, "needs": str, "stops": str, "decision": str,
+        "context": [{"title*": str, "text": str, "quote": str, "code": str}], "questions": [QUESTION], "commands": [str],
+        "background": {"checked": [str], "ruled_out": [str], "assumptions": [str]},
+        "links": [{"label*": str, "url*": str}], "subsessions": [{"name*": str, "status*": str, "note": str}]}
+
+
+def shaped(v, shape, where):
+    """The value with its text cleaned; refuses a wrong type, an unknown field, and a missing or empty one."""
+    def no(why):
+        sys.exit(f"card not saved: {where or 'the card'}: {why}")
+    if shape is str:
+        if not isinstance(v, str) or not clean(v):
+            no("must be text, and not empty")
+        return clean(v)
+    if shape is int:
+        return v if type(v) is int else no("must be a whole number")
+    if isinstance(shape, list):
+        return [shaped(x, shape[0], f"{where}[{i}]") for i, x in enumerate(v)] if isinstance(v, list) else no("must be a list")
+    if not isinstance(v, dict):
+        no("must be an object")
+    fields = {k.rstrip("*"): x for k, x in shape.items()}
+    dot = where + "." if where else ""
+    for k in v:
+        if k not in fields:
+            no(f"unknown field {k!r}; it can have {', '.join(fields)}")
+    for k in shape:
+        if k.endswith("*") and k[:-1] not in v:
+            sys.exit(f"card not saved: {dot}{k[:-1]}: is missing")
+    return {k: shaped(x, fields[k], dot + k) for k, x in v.items()}
+
+
+def cmd_card(a):
+    name(a.session)
+    try:
+        raw = json.loads(Path(a.file).read_text() if a.file else sys.stdin.read())
+    except (OSError, ValueError) as e:
+        sys.exit(f"card not saved: {e}")
+    card = {"status": "waiting", "questions": [], **shaped(raw, CARD, "")}
+    qs = card["questions"]
+    if card["status"] not in ("waiting", "working", "done"):
+        sys.exit("card not saved: status: must be waiting, working or done")
+    if card["status"] == "waiting" and not (card.get("about") and (qs or card.get("decision"))):
+        sys.exit("card not saved: a waiting card needs about, and a decision page or at least one question")
+    if card.get("decision"):
+        card["decision"] = decision_page(card["decision"])
+    if any("\n" in c for c in card.get("commands", [])):
+        sys.exit("card not saved: commands: put each command on one line, as its own entry")
+    if len({q["question"] for q in qs}) < len(qs):
+        sys.exit("card not saved: questions: two questions have the same text")
+    for i, q in enumerate(qs):
+        answers = {o["answer"] for o in q["options"]}
+        if len(q["options"]) < 2 or len(answers) < len(q["options"]):
+            sys.exit(f"card not saved: questions[{i}].options: give 2 or more, each with a different answer")
+        if not 1 <= q["recommend"] <= len(q["options"]):
+            sys.exit(f"card not saved: questions[{i}].recommend: must be an option's number, 1 to {len(q['options'])}")
+        q["recommend"] -= 1
+    card.setdefault("needs", qs[0]["question"] if len(qs) == 1 else f"{len(qs)} questions for you" if qs else "Answer the decision page" if card.get("decision") else "")
+    card["workspace"] = tag(card.get("workspace")) or workspace()
+    card.update(session=a.session, app=app_session(), updated=now())
+    save(card, [o for q in qs for o in q["options"]])
+
+
+def cmd_list(_):
+    for c in sorted(cards(), key=lambda c: (c.get("status", ""), c.get("workspace", ""))):
+        print(f"{c.get('status','?'):8} {c.get('workspace','')!s:14} {c.get('session','')}: {c.get('needs') or c.get('title','')}")
+        for s in c.get("subsessions") or []:
+            print(f"{'':24}↳ {s.get('name')} · {s.get('status')}")
+
+
+def take_answer(session):
+    f = DATA / "answers" / f"{session}.txt"
+    if not f.exists():
+        return None
+    text = f.read_text()
+    done = DATA / "answers" / "done"
+    done.mkdir(parents=True, exist_ok=True)
+    f.replace(done / f"{session}-{int(time.time())}.txt")
+    stamp(session, "picked")
+    return text
+
+
+def stamp(session, field):
+    """Set a time field on the card, so the page can tell the owner the session is listening or got the answer."""
+    cf = DATA / "cards" / f"{session}.json"
+    try:
+        card = json.loads(cf.read_text())
+    except (OSError, ValueError):
+        return
+    card[field] = now()
+    write(cf, json.dumps(card, indent=1, ensure_ascii=False))
+
+
+def cmd_wait(a):
+    name(a.session)
+    stamp(a.session, "listening")
+    parent = os.getppid()
+    while True:
+        if os.getppid() != parent:
+            sys.exit("the session that started this wait has ended; not taking its answer")
+        text = take_answer(a.session)
+        if text is not None:
+            print("The owner typed this answer on the sessions dashboard:\n")
+            print(text)
+            return
+        time.sleep(a.every)
+
+
+def addresses():
+    out = []
+    for cmd in (["ipconfig", "getifaddr", "en0"], ["tailscale", "ip", "-4"]):
+        try:
+            ip = subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip().splitlines()
+            out += ip[:1]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return out
+
+
+def tailscale_name():
+    try:
+        out = subprocess.run(["tailscale", "status", "--self", "--json"], capture_output=True, text=True, timeout=5).stdout
+        return json.loads(out)["Self"]["DNSName"].rstrip(".")
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        return ""
+
+
+def hosts():
+    """The addresses the server listens on: DASHBOARD_BIND when set, else the launchd setup's Tailscale name and addresses."""
+    bind = [b.strip() for b in os.environ.get("DASHBOARD_BIND", "").split(",") if b.strip()]
+    return bind or [h for h in [tailscale_name(), *addresses()] if h]
+
+
+def cmd_url(_):
+    # each address is its own site in the browser, so the key must be opened once on every address you use
+    for host in hosts():
+        print(f"http://{f'[{host}]' if ':' in host else host}:{PORT}/#k={key()}")
+
+
+def cmd_selftest(_):
+    import tempfile
+    global DATA
+    with tempfile.TemporaryDirectory() as d:
+        real, DATA = DATA, Path(d)
+        try:
+            ns = parse(["set", "s-1", "--issue", "ODD-1", "--title", "T", "--status", "waiting", "--about", "What and why",
+                        "--needs", "A or B?", "--option", "A :: one PR", "--option", "B :: two PRs", "--recommend", "1",
+                        "--why", "Smaller", "--link", "Page=../x/index.html", "--sub", "builder:working:note: with colon"])
+            cmd_set(ns)
+            c = cards()[0]
+            assert c["links"] == [{"label": "Page", "url": "../x/index.html"}]
+            assert c["app"] is None or APP_ID.match(c["app"]["id"])
+            assert c["commands"] == [] and c["background"]["checked"] == []
+            assert c["options"][1] == {"answer": "B", "means": "two PRs"} and c["recommend"] == 0
+            bad = [dict(about=""), dict(needs="A? B?"), dict(option=["A :: x"]), dict(option=["A", "B"]),
+                   dict(recommend=3), dict(why="")]
+            for b in bad:
+                assert check_waiting(argparse.Namespace(**{**vars(ns), **b})), b
+            assert check_waiting(ns) is None
+            assert c["subsessions"][0] == {"name": "builder", "status": "working", "note": "note: with colon"}
+            assert c["workspace"] == workspace() and c["workspace"]
+            raw = """--title It's "quoted" `x` $HOME \\n \x1b[31mred\x1b[0m
+--status waiting
+--about Why
+--needs A or B?
+--option A :: one
+--option B :: two
+--recommend 2
+--why W
+--work 1=2 h, a=b
+--aws-cost 2=US$0 :: US$0.01
+--pro 1=small
+--pro 1=quick
+--code 2=if x:
+    run("$(y)")
+
+  --indented
+--command terraform plan -var 'a="b"'
+--command --odd
+"""
+            cmd_set(parse(["set", "s-1", "--stdin"], lambda: raw))
+            c = cards()[0]
+            assert c["title"] == """It's "quoted" `x` $HOME \\n red""", c["title"]
+            assert c["options"][0] == {"answer": "A", "means": "one", "work": "2 h, a=b", "pros": ["small", "quick"]}
+            assert c["options"][1]["aws_cost"] == {"monthly": "US$0", "one_off": "US$0.01"}
+            assert c["options"][1]["code"] == 'if x:\n    run("$(y)")\n\n  --indented'
+            assert c["commands"] == ["""terraform plan -var 'a="b"'""", "--odd"]
+            for extra in ("--work 3=x", "--work x", "--work 1=again", "--pross 1=x", "--command a\n b"):
+                try:
+                    cmd_set(parse(["set", "s-1", "--stdin"], lambda: raw + extra))
+                except SystemExit as e:
+                    assert "card not saved" in str(e), e
+                else:
+                    raise AssertionError("accepted " + extra)
+            good = json.loads((APP / "card-example.json").read_text())
+            f = Path(d) / "c.json"
+            def card(**change):
+                f.write_text(json.dumps({**good, **change}))
+                cmd_card(parse(["card", "s-1", str(f)]))
+                return cards()[0]
+            c = card()
+            assert len(c["questions"]) == 3 and c["questions"][0]["recommend"] == 0 and c["needs"] == "3 questions for you"
+            q = good["questions"][0]
+            assert card(questions=[q], about='"a" `b` $C \x1b[1md')["needs"] == q["question"]
+            assert cards()[0]["about"] == '"a" `b` $C d'
+            assert card(status="working", questions=[])["status"] == "working"
+            for change, why in ((dict(questions=[]), "at least one question"), (dict(titel="x"), "titel"), (dict(title=" "), "title"),
+                                (dict(status="x"), "status"), (dict(commands=["a\nb"]), "commands"), (dict(questions=[q, q]), "same text"),
+                                (dict(questions=[{**q, "recommend": 3}]), "questions[0].recommend"),
+                                (dict(questions=[{**q, "options": q["options"][:1]}]), "questions[0].options"),
+                                (dict(questions=[{k: v for k, v in q.items() if k != "why"}]), "questions[0].why: is missing")):
+                try:
+                    card(**change)
+                except SystemExit as e:
+                    assert why in str(e), e
+                else:
+                    raise AssertionError(f"accepted {change}")
+            # decision pages: only a page the generator built, inside the decision-docs folder
+            global DOCS
+            DOCS = Path(d) / "docs"
+            page = DOCS / "proj" / "q-1" / "index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<!doctype html>\n<html lang="en" data-page-type="decision">')
+            other = DOCS / "proj" / "x.html"
+            other.write_text("<html><script>alert(1)</script>")
+            dec = argparse.Namespace(**{**vars(ns), "decision": str(page), "option": [], "recommend": 0, "why": ""})
+            cmd_set(dec)
+            assert cards()[0]["decision"] == "proj/q-1/index.html" and cards()[0]["options"] == []
+            assert card(questions=[], decision=str(page))["needs"] == "Answer the decision page"
+            for bad in (str(other), str(Path(d) / "c.json"), "https://h/p.html", str(DOCS / "proj" / "nope.html")):
+                try:
+                    cmd_set(argparse.Namespace(**{**vars(dec), "decision": bad}))
+                except SystemExit as e:
+                    assert "decision" in str(e), e
+                else:
+                    raise AssertionError("accepted " + bad)
+            ns.workspace = "oh-brand"
+            cmd_set(ns)
+            assert cards()[0]["workspace"] == "oh-brand"
+            assert workspace(d) == Path(d).name  # not a git repo: the folder name
+            assert tag(str(APP)) == workspace(APP) and tag("oh-brand") == "oh-brand"
+            wt = Path(d) / "repo"
+            subprocess.run(["git", "init", "-q", str(wt)], check=True)
+            subprocess.run(["git", "-C", str(wt), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+            subprocess.run(["git", "-C", str(wt), "worktree", "add", "-q", str(wt / ".claude" / "worktrees" / "w1")], check=True)
+            assert tag(str(wt / ".claude" / "worktrees" / "w1")) == "repo"
+            k = key()
+            assert k == key() and (DATA / ".key").stat().st_mode & 0o777 == 0o600
+            with __import__("unittest.mock").mock.patch.dict(os.environ, DASHBOARD_BIND=" 127.0.0.1, ::1,"):
+                assert hosts() == ["127.0.0.1", "::1"]
+            assert take_answer("s-1") is None
+            write(DATA / "answers" / "s-1.txt", "B")
+            assert take_answer("s-1") == "B" and take_answer("s-1") is None
+            assert cards()[0].get("picked")
+            assert len(list((DATA / "answers" / "done").iterdir())) == 1
+            write(DATA / "answers" / "s-1.txt", "stale")
+            cmd_set(ns)  # a new card clears the unread answer
+            assert take_answer("s-1") is None
+            # flow steps: a start after an end is the next run; a second start changes nothing
+            def step(*args):
+                cmd_step(parse(["step", *args]))
+                db = flow_db()
+                rows = db.execute("select issue, step, run, ended is null, result, note, pr from step_run order by id").fetchall()
+                db.close()
+                return rows
+            assert step("ODD-1", "code", "start", "--size", "medium") == [("ODD-1", "code", 1, 1, None, "", None)]
+            assert len(step("ODD-1", "code", "start")) == 1
+            assert step("ODD-1", "code", "failed", "--note", "a \x1b[31mtest", "--pr", "7") == [("ODD-1", "code", 1, 0, "failed", "a test", 7)]
+            assert step("ODD-1,ODD-2", "code", "start")[1:] == [("ODD-1", "code", 2, 1, None, "", None), ("ODD-2", "code", 1, 1, None, "", None)]
+            # a start ends the step before it, except the queue; a late end corrects that step and adds no run
+            step("ODD-3", "queue", "start"); step("ODD-3", "code", "start")
+            db = flow_db(); db.execute("update step_run set started = '2026-01-01T00:00:00Z' where issue = 'ODD-3'"); db.close()
+            assert [r[1:5] for r in step("ODD-3", "review", "start") if r[0] == "ODD-3"] == [("queue", 1, 1, None), ("code", 1, 0, "done"), ("review", 1, 1, None)]
+            assert [r[1:5] for r in step("ODD-3", "code", "failed") if r[0] == "ODD-3"][1:] == [("code", 1, 0, "failed"), ("review", 1, 1, None)]
+            assert step("ODD-2", "spec", "skipped")[-1] == ("ODD-2", "spec", 1, 0, "skipped", "", None)
+            for args in (["step", "odd-1", "code", "start"], ["step", "ODD-1", "pipeline", "start"], ["queue", "--priority", "7=urgent"]):
+                try:
+                    with open(os.devnull, "w") as quiet, contextlib.redirect_stderr(quiet):
+                        x = parse(args)
+                        x.f(x)
+                except SystemExit:
+                    pass
+                else:
+                    raise AssertionError(f"accepted {args}")
+            cmd_queue(parse(["queue", "7", "8", "9", "--priority", "9=high"]))
+            cmd_queue(parse(["queue", "9"]))
+            db = flow_db()
+            assert db.execute("select pr, place, priority from queue order by place").fetchall() == [(9, 1, "high"), (7, 2, "normal"), (8, 3, "normal")]
+            db.close()
+            cmd_queue(parse(["queue", "--priority", "9=parked"]))
+            db = flow_db()
+            assert db.execute("select place, priority from queue where pr = 9").fetchall() == [(1, "parked")]
+            db.close()
+            try:
+                name("../x")
+                raise AssertionError("accepted a bad name")
+            except SystemExit:
+                pass
+        finally:
+            DATA = real
+    print("selftest ok")
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("set"); s.add_argument("session"); s.add_argument("--issue", default="")
+    s.add_argument("--title", required=True); s.add_argument("--status", required=True, choices=["waiting", "working", "done"])
+    s.add_argument("--about", default=""); s.add_argument("--needs", default="")
+    s.add_argument("--option", action="append", default=[]); s.add_argument("--recommend", type=int, default=0)
+    s.add_argument("--why", default=""); s.add_argument("--decision", default="")
+    s.add_argument("--link", action="append", default=[]); s.add_argument("--sub", action="append", default=[])
+    s.add_argument("--workspace", default="", help="tag; default: the repository's folder name, else the current folder's")
+    for f in (*ONE, *MANY, "command", "checked", "ruled_out", "assumption"):
+        s.add_argument("--" + f.replace("_", "-"), dest=f, action="append", default=[])
+    s.set_defaults(f=cmd_set)
+    j = sub.add_parser("card"); j.add_argument("session"); j.add_argument("file", nargs="?"); j.set_defaults(f=cmd_card)
+    t = sub.add_parser("step"); t.add_argument("issue"); t.add_argument("step", choices=STEPS)
+    t.add_argument("state", choices=["start", "done", "failed", "skipped"]); t.add_argument("--pr", type=int)
+    t.add_argument("--size", choices=["simple", "medium", "complex"]); t.add_argument("--note", default=""); t.set_defaults(f=cmd_step)
+    q = sub.add_parser("queue"); q.add_argument("pr", type=int, nargs="*"); q.add_argument("--priority", action="append", default=[]); q.set_defaults(f=cmd_queue)
+    sub.add_parser("list").set_defaults(f=cmd_list)
+    w = sub.add_parser("wait"); w.add_argument("session"); w.add_argument("--every", type=float, default=1); w.set_defaults(f=cmd_wait)
+    sub.add_parser("url").set_defaults(f=cmd_url)
+    sub.add_parser("selftest").set_defaults(f=cmd_selftest)
+    return p, s
+
+
+def parse(argv, read=sys.stdin.read):
+    p, s = parser()
+    if argv[:1] == ["set"] and "--stdin" in argv:
+        argv = [x for x in argv if x != "--stdin"] + stdin_args(read(), s._option_string_actions)
+    return p.parse_args(argv)
+
+
+def main():
+    a = parse(sys.argv[1:])
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()
