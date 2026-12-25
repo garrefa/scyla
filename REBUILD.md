@@ -128,7 +128,7 @@ lib/
   release.ts            unreleased list; follow and start a release; job logs
   stuck.ts              stuck-work alerts
   sessioninfo.ts        each card's session: running or idle, sessions and subagents it started, its PRs
-  procs.ts              the processes a session runs now, with CPU, memory, disk and network
+  procs.ts              the processes a session runs now, and the machine widget's samples
   steps.json            the 23 steps of the agentic flow, shared with the command
   flow.sql              the tables of data/flow.db, shared with the command
   flowdb.ts             opens data/flow.db
@@ -325,6 +325,7 @@ Every response has `Cache-Control: no-store`. "Key" means the `X-Dashboard-Key` 
 | `POST /api/done` | Yes | Resets the count |
 | `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown), `stuck` (reasons by session) and `info` (`{ working, sessions, agents, prs }` by card, for cards that name their session) |
 | `GET /api/procs/<card>` | Yes | `procs`: what the card's session runs now (see "Process view") |
+| `GET /api/machine` | Yes | The machine widget: `times`, `cores`, `memTotal`, and the sessions' `totals` and `top` 5 for `cpu`, `mem`, `disk` and `net` (see "Usage widgets") |
 | `GET /api/release` | Yes | `repo`, `ref`, `run` and `jobs`. 502 when GitLab fails |
 | `POST /api/release` | Yes | Starts a release: 202. 409 when one is queued or running, 502 when GitLab fails |
 | `GET /api/costs` | Yes | This month's estimated bills for GitLab, CodeRabbit and AWS (section 12a) |
@@ -347,15 +348,15 @@ The answer body is read in pieces and stops at 64 KB, so a huge request can't fi
 
 The browser uses `EventSource`, which reconnects by itself. The bar shows **Connecting…**, **Live** or **Reconnecting…** with a coloured dot.
 
-Other refresh times: ages on cards every 30 seconds, GitLab data every 60 seconds and half a second after the linked addresses change, the done count whenever cards change, and the Release window every 4 seconds while it's open.
+Other refresh times: ages on cards every 30 seconds, GitLab data every 60 seconds and half a second after the linked addresses change, and the done count whenever cards change.
 
 ## 10. The page, feature by feature
 
-One page, in this order: bar, boxes (Costs, Release, Deploys), workspace filter, key notice, three columns.
+One page, in this order: bar, boxes (CPU, Memory, Disk, Network, Costs, Deploys), workspace filter, key notice, three columns.
 
 ### Bar
 
-The name "Scylla Cave" (the page's `h1`), links to Cards and Flow, the connection state and the light/dark switch. There is deliberately no headline such as "Nothing needs you": the column headings already count the cards. The browser tab reads `(2) Scylla Cave` when two cards need the owner, counted across all workspaces.
+The name "Scylla Cave" (the page's `h1`, and the link to the cards page from every page), a link to Flow, the connection state and the light/dark switch. There is deliberately no headline such as "Nothing needs you": the column headings already count the cards. The browser tab reads `(2) Scylla Cave` when two cards need the owner, counted across all workspaces.
 
 ### Notifications
 
@@ -372,9 +373,8 @@ The name "Scylla Cave" (the page's `h1`), links to Cards and Flow, the connectio
 | Box | Shows | Click |
 |---|---|---|
 | Costs / month | Bills and usage bars, two columns wide, numbers in Brazilian style ($1.079,19). A use that credits or a free trial pay for shows struck through in place of the bill (`covered`): AWS "~~$149,78~~ / $1.079,19 credit", CodeRabbit "~~$911,00~~ - 272 reviews" (carrots at $1 each) until `CR_TRIAL_END`; GitLab "$0,00 · 11.841 / 50k". The total counts only what is billed. Only with a key | Each name opens its billing page; a click anywhere else asks every service again (at most once a minute; an AWS refresh costs about $0.02) |
-| Release box: Unreleased | Changes merged but not released. The server keeps the last good list in `data/flow.db`, so a GitLab error or a restart shows it again; `–` while the page loads, `?` only when GitLab has never answered, and the page never swaps a known count for `?`. The page asks as soon as it loads, then every minute. Failures go to `data/server.log` as `unreleased: <reason>` | Opens the list |
-| Release box: Release | A play icon on top of the box, with the unreleased count in a small line under it. Only with a key | Opens the Release window |
-| Deploys | An "open elsewhere" icon | Opens the deploy status page in its own 1200 × 850 window. A click with Cmd, Ctrl or Shift behaves like a normal link |
+| Deploys box: Unreleased | Changes merged but not released. The server keeps the last good list in `data/flow.db`, so a GitLab error or a restart shows it again; `–` while the page loads, `?` only when GitLab has never answered, and the page never swaps a known count for `?`. The page asks as soon as it loads, then every minute. Failures go to `data/server.log` as `unreleased: <reason>` | Opens the list |
+| Deploys box: Deploys | An "open elsewhere" icon on top of the box, with the unreleased count in a small line under it | Opens the deploy status page in its own 1200 × 850 window. A click with Cmd, Ctrl or Shift behaves like a normal link |
 
 Deploys can't be an embedded window. The status page sends `frame-ancestors 'none'`, Google refuses to show its sign-in inside another page, and browsers keep an embedded page's storage apart, so the owner would look signed out.
 
@@ -386,7 +386,7 @@ The filter applies to the columns and to Unreleased. Unreleased shows its list f
 
 ### Key
 
-`dashboard url` prints addresses ending in `#k=<key>`. The page saves the key in the browser's local storage and removes it from the address bar at once. The part after `#` is never sent to the server. Without a key the page shows a notice and is read-only: Send is disabled, and Release, the done-count reset, Dismiss and the process view are off.
+`dashboard url` prints addresses ending in `#k=<key>`. The page saves the key in the browser's local storage and removes it from the address bar at once. The part after `#` is never sent to the server. Without a key the page shows a notice and is read-only: Send is disabled, and the done-count reset, Dismiss and the process view are off.
 
 ### Columns
 
@@ -396,9 +396,15 @@ The **Done or ready** header also has:
 
 - **N done**: sessions with a `done` card saved since the last reset, dismissed ones included. Each session counts once. With the key it is a hold-to-confirm button (APP-GUIDE "Hold-to-confirm button", `HoldReset` in `app/cardparts.tsx`): held for 1.5 seconds, mouse, touch, Space or Enter, it fills from the left and then sets the count to zero. Letting go earlier cancels. A status line tells screen readers each step.
 
+### Usage widgets
+
+The top row starts with four shared widgets (`widgets/public/machine.tsx`), each two columns wide and shown with the key. They show the Claude and Codex sessions that use the most of this Mac, one box per measure: CPU (percent of the whole Mac), memory (footprint), disk and network (bytes per second, read plus written, in plus out). Each graph draws the five biggest sessions of that measure now, one line each in `--oh-graph-1` to `--oh-graph-5`, with a key below in the same order that names each session and gives its number now (the table view the brand asks for). The number beside each title is all sessions together; for memory, out of the Mac's total. CPU numbers, the total and each session's, are a share of the whole Mac (the `ps` percentage, which counts against one core, divided by the number of cores), so the five add up to at most the total. Beside each share is the number of cores it keeps busy (100% of one core is 1 core), and the heading says how many of the Mac's cores all sessions keep busy. macOS does not say which core a process runs on, so this is a count, not a list of cores. The four boxes share one request to `GET /api/machine` every 3 seconds. Clicking a session opens it in Claude or Codex (`appOf` in `lib/links.ts`). Until the first answer each box shows a skeleton in its own shape (APP-GUIDE "Loading skeleton": `.bone` blocks in `app/globals.css`, shown after 300 ms so fast loads do not flash); Costs and the unreleased count use the same blocks while they load.
+
+`machine()` in `lib/procs.ts` measures every process the same way as the process view, at most every 2 seconds however many pages ask. Each process belongs to the session whose id is in its environment (`CLAUDE_CODE_HOST_SESSION_ID`, or `CODEX_THREAD_ID` for Codex), else to its parent's session; processes of no session are left out. Session titles come from `recentSessions()`. It keeps 3 minutes of samples in memory, so the history starts when a page first asks after a restart. Disk and network are the change since the previous sample; a process seen for the first time has none. Only session ids and titles leave the server, no command lines and nothing else of the environment.
+
 ### Process view
 
-With the key, holding a Working card whose session is known for 1 second turns it to its back (`ProcView` in `app/cardparts.tsx`, a fade, since the brand has no flip motion). The back lists what the session runs now, busiest first, with a total line: CPU, memory, disk read and written, network in and out. Disk and network are totals since each process started. It reads `GET /api/procs/<card>` (key needed) every 2 seconds; **Back** or Escape turns the card back, and the click that ends the hold doesn't open the card.
+With the key, an open Working card whose session is known starts with what that session runs now (`ProcView` in `app/cardparts.tsx`), busiest first, with a total line: CPU, memory, disk read and written, network in and out. Disk and network are totals since each process started. It reads `GET /api/procs/<card>` (key needed) every 2 seconds while the card is open.
 
 `lib/procs.ts` finds the processes: the ones whose environment has `CLAUDE_CODE_HOST_SESSION_ID=<id>` (the Claude app sets it on the session's `claude` process; for Codex, `CODEX_THREAD_ID` in its shells), and everything they started. CPU and memory come from `ps`, memory as the physical footprint from `proc_pid_rusage` (a short `/usr/bin/python3` helper, `DASHBOARD_PYTHON` to change it) with `ps` RSS as the fallback, disk bytes from the same call, and network bytes from `nettop -n`. The environment holds tokens, so only that one variable is matched and none of it is returned; command lines lose anything that looks like a secret and stop at 300 characters. A background command whose shell has ended belongs to the system's first process, so it drops out of the list.
 
@@ -696,7 +702,7 @@ The build folder is shared with the live copy, so restart the live one after bui
 | `test/notices.test.mjs` (4) | Which cards notify, dismissing one or all, a dismissal ending when the card is rewritten, and old dismissals dropped |
 | `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
 | `test/releases.test.mjs` (4) | Each merge request state |
-| `test/procs.test.mjs` (3) | Secrets out of command lines, finding a session's processes, their numbers |
+| `test/procs.test.mjs` (4) | Secrets out of command lines, finding a session's processes, their numbers, the machine widget's rates, sessions and top 5 |
 | `test/sessioninfo.test.mjs` (1) | Running or idle, started sessions, subagents and PRs of Claude and Codex sessions |
 | `test/stuck.test.mjs` (4) | Merge request problems, idle sessions, last activity of a Claude session and a Codex thread |
 | `test/links.test.mjs` (2) | `PR#<number>` names; the app and link of a session id |
@@ -1331,20 +1337,18 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 
 /* page */
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-24); padding: var(--oh-space-28) var(--oh-space-20); }
-.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); /* fill: empty tracks keep each box its size */ gap: var(--oh-space-12); max-width: 60rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); /* fill: empty tracks keep each box its size */ gap: var(--oh-space-12); } /* full width; boxes fill a line left to right before starting the next */
 .stat { display: grid; justify-items: center; align-content: center; gap: var(--oh-space-8); min-height: 84px; padding: var(--oh-space-14); border: 0; border-radius: var(--oh-radius-large); background-color: var(--oh-surface); color: var(--oh-text); text-align: center; }
 :is(button, a).stat { cursor: pointer; text-decoration: none; }
 :is(button, a).stat:hover { background-color: color-mix(in oklab, var(--oh-text) 6%, var(--oh-surface)); }
 .stat b { display: grid; place-items: center; height: 1.75rem; font: 600 1.75rem/1 var(--oh-font-body); font-variant-numeric: tabular-nums; }
 .stat span { font: var(--oh-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--oh-muted); }
 .stat .icon { width: 26px; height: 26px; }
-.stat.release .icon { fill: currentColor; }
-/* the Release box: Release and the unreleased count side by side, each its own button */
+/* the Deploys box: Deploys on top, the unreleased count in a small line under it */
 .stat.release { justify-items: stretch; gap: 4px; padding: var(--oh-space-8); }
-.relhalf { display: grid; justify-items: center; align-content: center; gap: var(--oh-space-8); padding: var(--oh-space-8); border: 0; border-radius: var(--oh-radius-medium); background: none; color: inherit; font: inherit; cursor: pointer; }
+.relhalf { display: grid; text-decoration: none; justify-items: center; align-content: center; gap: var(--oh-space-8); padding: var(--oh-space-8); border: 0; border-radius: var(--oh-radius-medium); background: none; color: inherit; font: inherit; cursor: pointer; }
 .relhalf:hover { background: color-mix(in oklab, var(--oh-text) 6%, var(--oh-surface)); }
-.relhalf:first-child b { color: var(--oh-success); }
-/* the unreleased count: one small line under Release */
+/* the unreleased count: one small line under Deploys */
 .relhalf.unreleased { display: flex; justify-content: center; align-items: baseline; gap: 4px; padding: 2px var(--oh-space-8); }
 .stat .relhalf.unreleased b { display: inline; height: auto; font-size: .875rem; color: var(--oh-warning); }
 .stat .relhalf.unreleased span { letter-spacing: 0; text-transform: none; }

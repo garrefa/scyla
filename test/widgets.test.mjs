@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +15,7 @@ test("personal widgets load from widgets/personal/index.tsx when it exists, else
   assert.equal(personalWidgets(dir), "./widgets/personal/index.tsx");
 });
 
-test("the committed public row and the personal fallback are empty", async () => {
-  assert.deepEqual((await import("../widgets/public/index.ts")).widgets, []);
+test("the committed public row has only the four usage widgets, and the personal fallback is empty", async () => {
+  assert.match(readFileSync(new URL("../widgets/public/index.ts", import.meta.url), "utf8"), /export const widgets: Widget\[\] = \[Cpu, Memory, Disk, Network\];/); // read, not imported: the widget pulls in CSS
   assert.deepEqual((await import("../widgets/empty.ts")).widgets, []);
 });

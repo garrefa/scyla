@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { redact, rootsOf, sessionProcs } from "../lib/procs.ts";
+import { bySession, owners, redact, rootsOf, sessionProcs, summarize, toReading } from "../lib/procs.ts";
 
 const APP = "local_00000000-0000-4000-8000-000000000001";
 const OTHER = "local_00000000-0000-4000-8000-000000000002";
@@ -45,4 +45,27 @@ test("a session's processes, with CPU, memory, disk and network", async () => {
   assert.ok(!JSON.stringify(procs).includes("TOKEN=t"));
   assert.equal(await sessionProcs("not-a-session", exec), null);
   assert.deepEqual(await sessionProcs(OTHER, exec), []);
+});
+
+test("machine: rates per process, added up per session, and the top 5 sessions of each measure with their history", () => {
+  const p = (pid, ppid, cpu, mem, io) => ({ pid, ppid, name: `p${pid}`, command: "", cpu, mem, read: io, written: io === null ? null : 0, netIn: io, netOut: io === null ? null : 0 });
+  const a = toReading([p(10, 1, 10, 100, 0), p(11, 10, 5, 50, 1000)], 0);
+  assert.equal(a.values.disk.size, 0); // no rates on the first reading
+  const procs = [p(10, 1, 20, 100, 2000), p(11, 10, 5, 50, 500), p(12, 11, 1, 10, null), p(20, 1, 3, 30, null), p(30, 1, 50, 999, null)];
+  const b = toReading(procs, 2000, a);
+  assert.deepEqual([...b.values.disk], [["10", 1000]]); // 2000 bytes in 2 s; pid 11 went backwards (a new process), 12 has no numbers
+
+  const env = [` 10 claude CLAUDE_CODE_HOST_SESSION_ID=${APP} CLAUDE_CODE_OAUTH_TOKEN=secret`, ` 20 zsh CODEX_THREAD_ID=${CODEX}`, " 30 other HOME=/h"].join("\n");
+  const own = owners(env, procs);
+  assert.deepEqual([...own], [[10, APP], [11, APP], [12, APP], [20, CODEX]]); // children belong to their parent's session; 30 to none
+  assert.ok(![...own.values()].some((v) => v.includes("secret")));
+
+  const v = summarize([bySession(a, own), bySession(b, own)], 4, 1e9, new Map([[APP, "Build the app"]]));
+  assert.deepEqual(v.times, [0, 2000]);
+  assert.deepEqual(v.totals.cpu, [15 / 4, (20 + 5 + 1 + 3) / 4]); // pid 30 is no session's
+  assert.deepEqual(v.top.cpu, [
+    { id: APP, name: "Build the app", now: 26, series: [15, 26] },
+    { id: CODEX, name: "Codex session", now: 3, series: [null, 3] },
+  ]);
+  assert.deepEqual(v.top.disk.map((t) => [t.id, t.now]), [[APP, 1000]]);
 });

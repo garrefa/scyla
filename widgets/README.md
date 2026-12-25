@@ -1,6 +1,6 @@
 # Top-row widgets
 
-The boxes above the workspace chips on the Cards page come from two folders here, and the page shows both: the public widgets first, then your personal ones. A fresh clone has none, so the row is hidden.
+The boxes above the workspace chips on the Cards page come from two folders here, and the page shows both: the public widgets first, then your personal ones. A fresh clone has four, the usage widgets (`public/machine.tsx`, see REBUILD.md "Usage widgets"), shown only with the key.
 
 | Folder | In git | Listed in |
 | --- | --- | --- |

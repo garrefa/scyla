@@ -30,21 +30,17 @@ export function bytes(n: number | null): string {
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
   while (n >= 1024 && i < u.length - 1) (n /= 1024), i++;
-  return `${i ? n.toFixed(n < 10 ? 1 : 0) : n} ${u[i]}`;
+  return `${i ? n.toFixed(n < 10 ? 1 : 0) : Math.round(n)} ${u[i]}`;
 }
 
 const sum = (ps: Proc[], k: "read" | "written" | "netIn" | "netOut") => (ps.some((p) => p[k] !== null) ? ps.reduce((t, p) => t + (p[k] ?? 0), 0) : null);
 const SHOWN = 12;
 
-/** The back of a working card: what its session runs now, read every 2 seconds. Disk and network are totals since each process started. */
-export function ProcView({ session, title, apiKey, onBack }: { session: string; title: string; apiKey: string; onBack: () => void }) {
+/** In an open working card: what its session runs now, read every 2 seconds. Disk and network are totals since each process started. */
+export function ProcView({ session, apiKey }: { session: string; apiKey: string }) {
   const [procs, setProcs] = useState<Proc[] | null>(null);
   const [err, setErr] = useState("");
-  const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    back.current?.focus();
-    const esc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onBack();
-    addEventListener("keydown", esc);
     let off = false;
     const load = () =>
       fetch(`/api/procs/${session}`, { headers: { "X-Dashboard-Key": apiKey } })
@@ -60,19 +56,13 @@ export function ProcView({ session, title, apiKey, onBack }: { session: string; 
     return () => {
       off = true;
       clearInterval(t);
-      removeEventListener("keydown", esc);
     };
-  }, [session, apiKey, onBack]);
+  }, [session, apiKey]);
   const cpu = procs?.reduce((t, p) => t + p.cpu, 0) ?? 0;
   const mem = procs?.reduce((t, p) => t + p.mem, 0) ?? 0;
   return (
-    <div className="procs" data-motion="fade" role="region" aria-label={`Processes of ${title}`}>
-      <div className="procs-head">
-        <span className="title">{procs ? (procs.length ? `${procs.length} process${procs.length === 1 ? "" : "es"} running` : "Nothing running") : "Reading processes…"}</span>
-        <button ref={back} type="button" className="btn quiet" onClick={onBack}>
-          Back
-        </button>
-      </div>
+    <section className="procs" aria-label="Processes">
+      <h3>{procs ? (procs.length ? `${procs.length} process${procs.length === 1 ? "" : "es"} running` : "Nothing running") : "Reading processes…"}</h3>
       {err && <p className="warn" role="alert"><Icon name="warning" />{err}</p>}
       {!procs && !err && <div className="skeleton" aria-hidden="true" />}
       {!!procs?.length && (
@@ -100,7 +90,7 @@ export function ProcView({ session, title, apiKey, onBack }: { session: string; 
           {procs.length > SHOWN && <p className="meta"><span>and {procs.length - SHOWN} more</span></p>}
         </>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -400,7 +400,6 @@ export function Background({ b }: { b: NonNullable<Card["background"]> }) {
 export function Nav({ page }: { page: "cards" | "flow" }) {
   return (
     <nav className="nav" aria-label="Pages">
-      <a href="/" aria-current={page === "cards" ? "page" : undefined}>Cards</a>
       <a href="/flow" aria-current={page === "flow" ? "page" : undefined}>Flow</a>
     </nav>
   );

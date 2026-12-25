@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PrState } from "../lib/releases";
 import type { Info } from "../lib/sessioninfo";
 import { appOf, linkName } from "../lib/links";
@@ -219,31 +219,6 @@ export default function Page() {
     return !!r?.ok;
   }
 
-  // a 1-second hold on a working card turns it to its processes; the click that ends the hold doesn't open the card
-  const [flip, setFlip] = useState("");
-  const unflip = useCallback(() => setFlip(""), []);
-  const holdTimer = useRef(0);
-  const held = useRef("");
-  const stopHold = () => {
-    clearTimeout(holdTimer.current);
-    holdTimer.current = 0;
-  };
-  const holdToFlip = (session: string) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      if (e.button !== 0) return;
-      stopHold();
-      holdTimer.current = window.setTimeout(() => {
-        holdTimer.current = 0;
-        held.current = session;
-        setFlip(session);
-      }, 1000);
-    },
-    onPointerUp: stopHold,
-    onPointerLeave: stopHold,
-    onPointerCancel: stopHold,
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  });
-
   const docPrompt = () => (docFrame.current?.contentDocument?.getElementById("page-prompt") as HTMLTextAreaElement | null)?.value.trim() ?? "";
   const docAnswered = (text: string) => /^ {3}Answer: (?!No answer yet\.$)/m.test(text);
   function openDoc(c: Card) {
@@ -271,7 +246,7 @@ export default function Page() {
   return (
     <>
       <header className="top">
-        <h1 className="brand">Scylla Cave</h1>
+        <h1 className="brand"><a href="/" aria-current="page">Scylla Cave</a></h1>
         <Nav page="cards" />
         <span className={`status ${live}`} role="status">
           <i aria-hidden="true" />
@@ -368,23 +343,15 @@ export default function Page() {
                 const submit = () => ready && send(c.session, answerText(c.title ?? "", asking ? qs : [], mine));
                 const who = c.app?.title || c.session;
                 const si = info[c.session];
-                const canFlip = st === "working" && !!key && !!c.app?.id;
+                const showProcs = st === "working" && !!key && !!c.app?.id;
                 return (
                   <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`}>
-                    {flip === c.session ? (
-                      <ProcView session={c.session} title={c.title || c.session} apiKey={key} onBack={unflip} />
-                    ) : (
                     <button
                       type="button"
-                      className={`head${canFlip ? " holdable" : ""}`}
+                      className="head"
                       aria-haspopup="dialog"
                       aria-expanded={open}
-                      title={canFlip ? "Hold for 1 second to see what this session is running" : undefined}
-                      {...(canFlip ? holdToFlip(c.session) : {})}
-                      onClick={() => {
-                        if (held.current === c.session) return void (held.current = "");
-                        if (!selecting()) setExpanded((x) => ({ ...x, [c.session]: open ? null : version }));
-                      }}
+                      onClick={() => !selecting() && setExpanded((x) => ({ ...x, [c.session]: open ? null : version }))}
                     >
                       <span className="line">
                         <span className={`dot ${st}`} aria-hidden="true" />
@@ -408,7 +375,6 @@ export default function Page() {
                         <time dateTime={c.updated}>{ago(c.updated, now)}</time>
                       </span>
                     </button>
-                    )}
                     {st === "done" && key && (
                       <div className="row dismiss">
                         {errors[c.session] && (
@@ -429,6 +395,7 @@ export default function Page() {
                     {open && (
                       <CardModal title={st === "waiting" && c.needs ? c.needs : c.title || c.session} onClose={() => setExpanded((x) => ({ ...x, [c.session]: null }))}>
                       <CopyScope.Provider value={`${c.session}|${c.updated}`}><div className="body">
+                        {showProcs && <ProcView session={c.session} apiKey={key} />}
                         {c.about && <Blocks text={c.about} />}
                         {!!c.context?.length && <Context items={c.context} />}
                         {c.needs && c.status !== "waiting" && (

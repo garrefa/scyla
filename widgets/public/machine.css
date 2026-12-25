@@ -1,0 +1,15 @@
+/* the usage widgets: CPU, memory, disk and network, each a box two columns wide with a small graph and its top 5 */
+.stat.machine { grid-column: span 2; justify-items: stretch; align-content: start; text-align: left; }
+.mpanel { display: grid; gap: var(--oh-space-8); min-width: 0; }
+.mpanel h3 { display: flex; justify-content: space-between; gap: var(--oh-space-8); font: var(--oh-ui); font-weight: 600; }
+.mpanel h3 span, .stat.machine .mpanel li span { font: var(--oh-caption); letter-spacing: 0; text-transform: none; color: var(--oh-muted); font-variant-numeric: tabular-nums; }
+.mpanel svg { width: 100%; height: 56px; border-radius: var(--oh-radius-small); background: var(--oh-bg); }
+.mpanel path { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.mpanel ol { display: grid; gap: 2px; padding: 0; list-style: none; }
+.mpanel li > :is(a, span) { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--oh-space-8); margin: 0 calc(-1 * var(--oh-space-8)); padding: 2px var(--oh-space-8); border-radius: var(--oh-radius-small); color: inherit; text-decoration: none; }
+.mpanel li > a:hover { background: color-mix(in oklab, var(--oh-text) 6%, var(--oh-surface)); }
+.mpanel li > a:hover .mname { text-decoration: underline; }
+.mpanel .bone.graph { height: 56px; border-radius: var(--oh-radius-small); }
+.mpanel li i { width: 8px; height: 8px; border-radius: var(--oh-radius-pill); }
+.stat.machine .mpanel li .mname { overflow: hidden; color: var(--oh-text); text-overflow: ellipsis; white-space: nowrap; }
+.merr { font: var(--oh-caption); color: var(--oh-muted); }
