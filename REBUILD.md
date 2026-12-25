@@ -1,4 +1,4 @@
-# Sessions dashboard: rebuild guide
+# Scylla Cave: rebuild guide
 
 How the dashboard in `/Users/garrefa/workspaces/dashboard` works, in enough detail to build it again. It describes the code as of 2026-12-20. The appendix copies the files that must match exactly. When this guide and the code disagree, the code is right.
 
@@ -271,7 +271,7 @@ A save doesn't delete an older copy of the card in `data/dismissed/`.
 
 1. Stamps `listening` on the card.
 2. Looks for `data/answers/<session>.txt` every second.
-3. When it's there, moves it to `answers/done/`, stamps `picked`, prints `The owner typed this answer on the sessions dashboard:` and the answer, and exits with code 0.
+3. When it's there, moves it to `answers/done/`, stamps `picked`, prints `The owner typed this answer on Scylla Cave:` and the answer, and exits with code 0.
 4. Exits with an error if its parent process ends. An orphaned wait must never swallow an answer.
 
 The session runs it as a background command. Claude Code wakes the session when that command finishes, and that is the whole wake-up mechanism.
@@ -347,7 +347,7 @@ One page, in this order: bar, boxes (Costs, Release, Deploys), workspace filter,
 
 ### Bar
 
-The name "Dashboard" (the page's `h1`), links to Cards and Flow, the connection state and the light/dark switch. There is deliberately no headline such as "Nothing needs you": the column headings already count the cards. The browser tab reads `(2) Dashboard` when two cards need the owner, counted across all workspaces.
+The name "Scylla Cave" (the page's `h1`), links to Cards and Flow, the connection state and the light/dark switch. There is deliberately no headline such as "Nothing needs you": the column headings already count the cards. The browser tab reads `(2) Scylla Cave` when two cards need the owner, counted across all workspaces.
 
 ### Notifications
 
@@ -761,7 +761,7 @@ Copied from the live folder. Change the paths and the launchd name for another m
 
 ````json
 {
-  "name": "sessions-dashboard",
+  "name": "scylla-cave",
   "private": true,
   "type": "module",
   "scripts": {
@@ -1227,7 +1227,7 @@ import "./odd-humans.css"; // a copy of oh-brand/tokens/odd-humans.css, with the
 import "./globals.css";
 import { Shell } from "./notices";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Scylla Cave" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 // before the first paint, so a saved theme doesn't flash and the notifications panel doesn't jump

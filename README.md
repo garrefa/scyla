@@ -1,4 +1,4 @@
-# Sessions dashboard
+# Scylla Cave
 
 A live web page with one card per Claude Code session. A session that waits for you (a decision, an approval, a command only you can run) puts its question on a card; you answer on the page, and the answer wakes the waiting session.
 

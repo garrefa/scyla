@@ -154,7 +154,7 @@ export default function Page() {
   const waitingAll = cards.filter((c) => col(c) === "waiting").length;
 
   useEffect(() => {
-    document.title = (waitingAll ? `(${waitingAll}) ` : "") + "Dashboard";
+    document.title = (waitingAll ? `(${waitingAll}) ` : "") + "Scylla Cave";
   }, [waitingAll]);
 
   function pick(w: string) {
@@ -243,7 +243,7 @@ export default function Page() {
   return (
     <>
       <header className="top">
-        <h1 className="brand">Dashboard</h1>
+        <h1 className="brand">Scylla Cave</h1>
         <Nav page="cards" />
         <span className={`status ${live}`} role="status">
           <i aria-hidden="true" />

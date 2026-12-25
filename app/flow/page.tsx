@@ -627,7 +627,7 @@ export default function Flow() {
   return (
     <>
       <header className="top">
-        <span className="brand">Dashboard</span>
+        <span className="brand">Scylla Cave</span>
         <Nav page="flow" />
         <span className={`status ${!state ? "" : state.failed ? "lost" : state.at ? "live" : ""}`} role="status"><i aria-hidden="true" />{state_}</span>
         <ThemeSwitch />

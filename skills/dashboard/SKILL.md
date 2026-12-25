@@ -1,9 +1,9 @@
 ---
 name: dashboard
-description: Put a session's status or question on the owner's sessions dashboard and get the answer back. Use when work waits on the owner (a decision, an approval, a command only they can run, a review), when a session starts, changes status or finishes project work, when a step of the agentic flow starts or ends, when the merge order changes, or when asked to make, update or check a dashboard card.
+description: Put a session's status or question on the owner's Scylla Cave dashboard and get the answer back. Use when work waits on the owner (a decision, an approval, a command only they can run, a review), when a session starts, changes status or finishes project work, when a step of the agentic flow starts or ends, when the merge order changes, or when asked to make, update or check a dashboard card.
 ---
 
-# Sessions dashboard
+# Scylla Cave
 
 The owner reads one card per Claude session on a live web page and answers there; the answer reaches the session through `dashboard wait`. Project work only: personal tools get no card.
 

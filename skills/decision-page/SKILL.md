@@ -25,7 +25,7 @@ A long explanation with no decisions, or at most three, is a **reading page** (`
 
 ## Where the page lives
 
-Every new page goes under the decision-docs folder that the sessions dashboard serves: `$DASHBOARD_DOCS` if set, else `decision-docs/` beside the dashboard repository (the folder that holds `~/.claude/skills/dashboard/dashboard`, one level up). Below, `<DOCS>` is that folder.
+Every new page goes under the decision-docs folder that Scylla Cave serves: `$DASHBOARD_DOCS` if set, else `decision-docs/` beside the dashboard repository (the folder that holds `~/.claude/skills/dashboard/dashboard`, one level up). Below, `<DOCS>` is that folder.
 
 ```text
 <DOCS>/<PROJ-NAME>/<DECISION-SLUG>/
@@ -68,7 +68,7 @@ A grill round is a decision page whose questions come from a relentless intervie
 
    If the file doesn't exist, the skill isn't installed: stop and tell the user (see the dashboard README).
 3. **Write `data.json`** in the page's folder. For a grill round, name it `round-<n>.json` and set `"output": "round-<n>.html"`.
-4. **Set `"status_page": null`.** The sessions dashboard shows where work stands, so no status page is kept. The generator's default is `../status/index.html`, so always write the `null`; never leave the field out.
+4. **Set `"status_page": null`.** Scylla Cave shows where work stands, so no status page is kept. The generator's default is `../status/index.html`, so always write the `null`; never leave the field out.
 5. **Build it:** `node "$GEN" <data.json>`. For a project with its own brand, add `--repo <project-root>`. Fix each refused field in the data. If the generator is wrong, report the bug instead of working around it or editing the page it made.
 6. **Open and check it.** The dashboard serves `<DOCS>` itself at `/docs/<PROJ-NAME>/<DECISION-SLUG>/<page>.html`, so open it there (host from `dashboard url`); don't start another server. Never send the file as an attachment. Look at the page, because text checks can't see a broken layout: it isn't blank, every question shows, the links open, an option can be chosen and cleared, a typed answer works, and the prompt fills in. Clear your test answers. If the page waits for the user, put it on a dashboard card with `--decision <PROJ-NAME>/<DECISION-SLUG>/<page>.html`.
 7. **Give the user the address.** When the answers come back, record them where the project keeps decisions. Don't reload a page while the user may be filling it in: the answers aren't saved.
