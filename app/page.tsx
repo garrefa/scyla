@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PrState } from "../lib/releases";
-import { linkName } from "../lib/links";
+import { appOf, linkName } from "../lib/links";
 import { NUDGE, answerText, isSet, questionsOf, type Draft } from "../lib/questions";
 import { ago, isAnswered } from "../lib/notices";
 import type { Card } from "../lib/store";
@@ -87,7 +87,7 @@ export default function Page() {
     };
   }, []);
 
-  // Claude sessions active in the last 7 days: every minute
+  // Claude and Codex sessions active in the last 7 days: every minute
   const [sessions, setSessions] = useState<{ id: string; title: string; lastActive: number }[]>([]);
   useEffect(() => {
     if (!key) return;
@@ -277,9 +277,9 @@ export default function Page() {
           </div>
         )}
         {key && sessions.length > 0 && (
-          <section className="stats sessions" aria-label="Claude sessions active in the last 7 days">
+          <section className="stats sessions" aria-label="Claude and Codex sessions active in the last 7 days">
             {sessions.map((s) => (
-              <div key={s.id} className="stat" title={new Date(s.lastActive).toLocaleString()}>{s.title}</div>
+              <div key={s.id} className="stat" title={`${appOf(s.id)?.name ?? "Claude"} · ${new Date(s.lastActive).toLocaleString()}`}>{s.title}</div>
             ))}
           </section>
         )}
@@ -335,7 +335,7 @@ export default function Page() {
                 const version = `${st}|${c.updated}`;
                 const open = expanded[c.session] === version;
                 const qs = questionsOf(c);
-                const appLink = c.app && /^local_[0-9a-f-]{36}$/.test(c.app.id) ? `claude://claude.ai/epitaxy/${c.app.id}` : null;
+                const runner = appOf(c.app?.id), appLink = runner?.href ?? null, appName = runner?.name ?? "the app";
                 const asking = st === "waiting" && qs.length > 0;
                 // a card with no questions, or one already answered, has one plain text field
                 const keys = (asking ? qs.map((q) => q.question) : [""]).map((q) => draftKey(c.session, q));
@@ -419,7 +419,7 @@ export default function Page() {
                               {c.issue}
                             </a>
                           )}
-                          {appLink && <a href={appLink}>Open in Claude</a>}
+                          {appLink && <a href={appLink}>Open in {appName}</a>}
                         </div>
                         <p className="meta">
                           <span>Session: {who}</span>
@@ -442,7 +442,7 @@ export default function Page() {
                             {stuck ? "The session hasn't read your answer." : "The session isn't listening for an answer yet."} It is not running <code>dashboard wait</code>, so it needs a nudge
                             {appLink ? (
                               <>
-                                : <a href={appLink}>open it in Claude</a>.
+                                : <a href={appLink}>open it in {appName}</a>.
                               </>
                             ) : (
                               "."
@@ -495,8 +495,8 @@ export default function Page() {
                                   type="button"
                                   className="btn quiet"
                                   disabled={!key || sending[c.session]}
-                                  title="You already replied in Claude: the session is told to read your reply there"
-                                  onClick={() => confirm("Dismiss this card? The session gets a note to read your reply in your conversation with it in Claude.") && send(c.session, NUDGE)}
+                                  title={`You already replied in ${appName}: the session is told to read your reply there`}
+                                  onClick={() => confirm(`Dismiss this card? The session gets a note to read your reply in your conversation with it in ${appName}.`) && send(c.session, NUDGE)}
                                 >
                                   Dismiss
                                 </button>

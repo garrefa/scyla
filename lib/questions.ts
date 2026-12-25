@@ -25,4 +25,4 @@ export function answerText(title: string, questions: Question[], drafts: (Draft 
 
 /** Sent when the owner dismisses a waiting card they already answered elsewhere: it wakes `dashboard wait` like any answer. */
 export const NUDGE =
-  "I already replied to this outside the dashboard, in our conversation in the Claude app. Read my latest message there and continue from it. If you can't find a reply, update this card and ask again.";
+  "I already replied to this outside the dashboard, in our conversation in the Claude or Codex app. Read my latest message there and continue from it. If you can't find a reply, update this card and ask again.";

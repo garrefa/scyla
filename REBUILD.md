@@ -52,7 +52,7 @@ dashboard card/set  --writes-->  data/cards/<session>.json
 dashboard wait  <--reads--  data/answers/<session>.txt  <--writes--  POST /api/answer/<session>
                                         |
                                         +-- glab CLI --> GitLab (PR states, unreleased list, releases)
-                                        +-- Claude app files (is a working session idle?)
+                                        +-- Claude app and Codex files (is a working session idle?)
 ```
 
 | Part | Technology | Job |
@@ -85,6 +85,8 @@ The command and the website never call each other. They share only the files in 
 | `DASHBOARD_RELEASE_REPO` | `oddh/vekt0r` | Website | GitLab project for Unreleased and Release |
 | `DASHBOARD_RELEASE_REF` | `stage` | Website | Branch for Unreleased and Release |
 | `CLAUDE_CODE_HOST_SESSION_ID` | Set by the Claude app | Command | Which app session wrote the card |
+| `CODEX_THREAD_ID` | Set by Codex in its shells | Command | Which Codex thread wrote the card; read before the Claude variable |
+| `DASHBOARD_CODEX_STATE` | the highest `~/.codex/state_<n>.sqlite` | Both | Codex's state database, read only: thread titles, activity and logs |
 
 Fixed in the code, so change them for another setup: the Deploys address (`https://infra.oddh.io/status/`), the Linear workspace (`oddh`), the pipeline name (`release`) and port 8790 for relative links.
 
@@ -118,7 +120,8 @@ app/
 lib/
   store.ts              card types, reading and writing data/, the key, dismiss, done count
   questions.ts          questions of a card; the text sent as the answer
-  links.ts              PR links read PR#<number>
+  links.ts              PR links read PR#<number>; which app a session id belongs to and its link
+  codex.ts              reads Codex's state database (threads), read only
   copy.ts               copy to clipboard, with a fallback for plain http
   blocks.ts             splits card text into paragraphs, lists, quotes, tables and code fences
   releases.ts           state of each linked PR
@@ -130,7 +133,7 @@ lib/
   flowsync.ts           fills it from GitLab and the session logs
   flow.ts               works out the queue, timelines, averages and blocked calls
   docs.ts               decision-docs folder, and the check that a page is generated
-test/                   node:test files
+test/                   node:test files; codex-state.mjs builds a hand-made Codex database for them
 data/                   created at run time; never served
 ```
 
@@ -186,7 +189,7 @@ Fields the system adds:
 | Field | Set by | Meaning |
 |---|---|---|
 | `session` | command | The card's name |
-| `app` | command | `id` and `title` of the Claude app session, or `null` |
+| `app` | command | `id` and `title` of the Claude app session or Codex thread, or `null` |
 | `updated` | command, on each save | When the session last wrote the card |
 | `listening` | `dashboard wait`, when it starts | The session is waiting for an answer |
 | `answered` | website | When the owner last sent an answer |
@@ -207,6 +210,8 @@ The default is the name of the main repository's folder, from `git rev-parse --p
 ### App session
 
 When `CLAUDE_CODE_HOST_SESSION_ID` matches `^local_[0-9a-f-]{36}$`, the command stores it. It reads the title (at most 120 characters) from `~/Library/Application Support/Claude/claude-code-sessions/*/*/<id>.json`. That isn't a public format, so a missing file only means an empty title.
+
+When `CODEX_THREAD_ID` is a uuid, the command stores that instead, with the title from the `threads` table of Codex's state database (its `name` once Codex gives one, else `title`, the first prompt). Codex's sandbox must let the session write `data/`: see the README. A Codex thread is its own transcript, so its `cli` id is the same uuid. The page tells the two apart by the id: `local_<uuid>` opens `claude://claude.ai/epitaxy/<id>`, a bare uuid opens `codex://threads/<id>` (`appOf` in `lib/links.ts`).
 
 ## 6. The `dashboard` command
 
@@ -422,7 +427,7 @@ The body, from top to bottom. Each part shows only when it has content:
 12. A warning when the session isn't listening or hasn't read the answer, with a link to open it in Claude
 13. The answer form, on waiting cards
 
-Waiting cards not yet answered also have Dismiss beside the send button. After a confirm, it posts `NUDGE` from `lib/questions.ts` as the answer, which tells the session the owner already replied in their conversation in Claude.
+Waiting cards not yet answered also have Dismiss beside the send button. After a confirm, it posts `NUDGE` from `lib/questions.ts` as the answer, which tells the session the owner already replied in their conversation in Claude or Codex.
 
 ### Links on a card
 
@@ -561,10 +566,10 @@ Start: `POST projects/<project>/pipeline?ref=stage`, refused while the newest `r
 | Steps inside a session, task sizes | `dashboard step` |
 | Merge order and priorities | `dashboard queue` |
 | Coding, fixes, reviews, docs, browser and document checks done by subagents | Each subagent's own log, from its first to its last line. Its type and description say which step and issue; without an issue in the description, the session's title says it |
-| Pushes, rebases and the document check of a push | The session logs |
-| Which app session a transcript belongs to | The desktop app's own session files |
+| Pushes, rebases and the document check of a push | The session logs, Claude's and Codex's |
+| Which app session a transcript belongs to | The desktop app's own session files; for Codex, its `threads` table, where a spawned thread belongs to its parent |
 | Pull requests, drafts, CI runs, CodeRabbit rounds, rebases, merges, releases | GitLab, read at most every 2 minutes while someone looks, and once an hour |
-| Blocked calls | The logs in `~/.claude/projects` of folders named after the release repository. Claude Code deletes them after about a month. Only the time, tool, kind of reason and session are kept, never the call |
+| Blocked calls | The logs in `~/.claude/projects` of folders named after the release repository. Claude Code deletes them after about a month. Only the time, tool, kind of reason and session are kept, never the call. For Codex: the rollout logs of threads whose folder is named after the release repository, found through `threads.rollout_path`. A hook's block and the owner's rejection are matched by Codex's own message texts, which no real log has shown yet; Codex's auto review and sandbox denials are not counted |
 
 **Rules behind the numbers**
 
@@ -581,7 +586,7 @@ Start: `POST projects/<project>/pipeline?ref=stage`, refused while the newest `r
 - ODD-283 collects unrelated small updates, so it is never shown as an issue.
 - The release of a merge is the first successful release pipeline that started after it.
 
-`DASHBOARD_LOGS` and `DASHBOARD_APP_SESSIONS` point the reader at other folders; the tests use them.
+`DASHBOARD_LOGS` and `DASHBOARD_APP_SESSIONS` point the reader at other folders, and `DASHBOARD_CODEX_STATE` at another Codex database; the tests use them. Codex subagents' times are not read: a Codex session records their steps with `dashboard step`.
 
 ## 13. Stuck-work alerts
 
@@ -591,10 +596,10 @@ Start: `POST projects/<project>/pipeline?ref=stage`, refused while the newest `r
 |---|---|
 | `PR#7 has a failed check` | The open merge request's head pipeline `failed` |
 | `PR#7 has a merge conflict` | GitLab says `has_conflicts` |
-| `Session idle 20 min` | Card is `working` and its Claude session did nothing for more than 15 minutes |
+| `Session idle 20 min` | Card is `working` and its Claude or Codex session did nothing for more than 15 minutes |
 
 - Merge request facts come from `projects/<project>/merge_requests/<n>`, reused for 3 minutes. There is no merge train check; vekt0r merges without one.
-- Last activity is the newest of: `lastActivityAt` in the app's session file, the change time of the transcript `~/.claude/projects/*/<cliSessionId>.jsonl`, and every file in that session's own folder, which covers subagents. If the files can't be found, there's no alert.
+- Last activity is the newest of: `lastActivityAt` in the app's session file, the change time of the transcript `~/.claude/projects/*/<cliSessionId>.jsonl`, and every file in that session's own folder, which covers subagents. If the files can't be found, there's no alert. For a Codex thread it is the newest `updated_at_ms` and rollout file change time of the thread and the threads it spawned (`thread_spawn_edges`).
 - One command that runs silently for 15 minutes looks idle, and so does a session that waits for another one.
 
 ## 14. Look and feel
@@ -672,18 +677,18 @@ The build folder is shared with the live copy, so restart the live one after bui
 
 ## 17. Tests
 
-`npm test` runs the command's self-test, the build, and 45 tests with Node's own test runner.
+`npm test` runs the command's self-test, the build, and the tests with Node's own test runner.
 
 | File | Covers |
 |---|---|
 | `dashboard selftest` | Every check in `set`, `--stdin` and `card`; the example card; workspace, including a worktree path given as `--workspace`; `--decision` accepting a generated page and refusing others; key file mode; unread answers cleared by a new card |
-| `test/flow.test.mjs` (7) | Merge groups, recorded steps, the queue's order, averages, repeated reads of GitLab, and blocked calls without their content |
+| `test/flow.test.mjs` (8) | Merge groups, recorded steps, the queue's order, averages, repeated reads of GitLab, and blocked calls without their content; Codex pushes, rebases, blocked calls and thread sessions from hand-written rollouts |
 | `test/server.test.mjs` (12) | The built website with the real command, temporary data and a fake `glab`: cards, refused requests, nothing in `data/` served, an answer reaching `wait`, live updates, dismiss, unreleased list, done count, release, and `/docs/` serving only generated pages inside decision-docs |
 | `test/notices.test.mjs` (4) | Which cards notify, dismissing one or all, a dismissal ending when the card is rewritten, and old dismissals dropped |
 | `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
 | `test/releases.test.mjs` (4) | Each merge request state |
-| `test/stuck.test.mjs` (3) | Merge request problems, idle sessions, last activity |
-| `test/links.test.mjs` (1) | `PR#<number>` names |
+| `test/stuck.test.mjs` (4) | Merge request problems, idle sessions, last activity of a Claude session and a Codex thread |
+| `test/links.test.mjs` (2) | `PR#<number>` names; the app and link of a session id |
 | `test/blocks.test.mjs` (2) | Code fences, unclosed and empty fences, other blocks |
 | `test/copy.test.mjs` (1) | A copied check belongs to one version of a card |
 | `test/costs.test.mjs` (4) | AWS spend, credits and forecast, and the 1st of the month; GitLab seats and extra CI minutes; CodeRabbit at $0 with usage billing off, unknown when on |
@@ -971,7 +976,7 @@ export type Card = {
   recommend?: number | null; // index into options
   why?: string;
   decision?: string; // a decision page's path inside the decision-docs folder
-  app?: { id: string; title: string } | null; // the Claude app session that wrote the card
+  app?: { id: string; title: string } | null; // the Claude app session or Codex thread that wrote the card
   commands?: string[]; // one per line, in the order to run them
   background?: { checked: string[]; ruled_out: string[]; assumptions: string[] };
   links?: { label: string; url: string }[];
@@ -1130,7 +1135,7 @@ export function answerText(title: string, questions: Question[], drafts: (Draft 
 
 /** Sent when the owner dismisses a waiting card they already answered elsewhere: it wakes `dashboard wait` like any answer. */
 export const NUDGE =
-  "I already replied to this outside the dashboard, in our conversation in the Claude app. Read my latest message there and continue from it. If you can't find a reply, update this card and ask again.";
+  "I already replied to this outside the dashboard, in our conversation in the Claude or Codex app. Read my latest message there and continue from it. If you can't find a reply, update this card and ask again.";
 ````
 
 ### `lib/copy.ts`

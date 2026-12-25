@@ -5,7 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { averages, blockedView, issueList, issueView, load, queueView, timeline } from "../lib/flow.ts";
 import { openDb } from "../lib/flowdb.ts";
-import { blockOf, eventOf, issuesIn, partsIn, stepOfAgent, syncGitlab, syncLogs, syncSessions } from "../lib/flowsync.ts";
+import { blockOf, codexBlockOf, eventOf, issuesIn, partsIn, stepOfAgent, syncCodexLogs, syncGitlab, syncLogs, syncSessions } from "../lib/flowsync.ts";
+import { codexState, tid } from "./codex-state.mjs";
 
 const db = () => openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "flow-")), "flow.db"));
 const at = (hm) => `2026-12-23T${hm}:00Z`;
@@ -141,7 +142,7 @@ test("session logs: subagents, pushes and rebases give steps their times and eac
   fs.writeFileSync(path.join(root, "-x-vekt0r", "c1.jsonl"),
     bash("b1", "git push -u origin feat/x", "09:00", "09:06", "To gitlab.com:oddh/vekt0r.git\n * [new branch]  feat/x -> feat/x") + bash("b2", "git fetch && git rebase origin/stage", "09:20", "09:21", "ok") +
     bash("b3", "git push --force-with-lease", "09:25", "09:30", pushed("feat/x")) + bash("b4", "git push", "09:40", "09:41", "To gitlab.com:oddh/vekt0r.git\n ! [rejected] feat/x -> feat/x"));
-  await syncSessions(d, store);
+  await syncSessions(d, store, null);
   await syncLogs(d, root, "vekt0r");
   await syncGitlab(d, gitlab([{ mr: mr(7, { source_branch: "feat/x", created_at: at("09:07"), draft: true }), notes: [sys("09:07", "marked this merge request as **draft**"), sys("09:30", "added 3 commits from branch <code>stage")] }]));
   const f = load(d);
@@ -189,4 +190,45 @@ test("blocked calls: who and why, never the call itself; a longer log adds only 
   const v = blockedView(d, at("00:00"), "2026-12-24T00:00:00Z");
   assert.equal(v.rows.length, 2);
   assert.ok(!JSON.stringify([rows(), v]).includes("s3cret"));
+});
+
+test("Codex logs: pushes, rebases and blocked calls, with each thread's session; a longer log adds only what is new", async () => {
+  assert.deepEqual(codexBlockOf("Script completed\nexec command rejected by user"), { by: "You", reason: "" });
+  assert.deepEqual(codexBlockOf("Command blocked by PreToolUse hook: no"), { by: "Hook", reason: "" });
+  assert.equal(codexBlockOf("touch: x: Operation not permitted"), null, "a sandbox denial is an ordinary error");
+  const d = db(), dir = fs.mkdtempSync(path.join(os.tmpdir(), "rollouts-"));
+  const log = path.join(dir, "main.jsonl"), other = path.join(dir, "other.jsonl"), old = path.join(dir, "old.jsonl");
+  const line = (o) => JSON.stringify(o) + "\n";
+  // today's shape: Codex's exec script calls the tool, and the output is a list of texts
+  const run = (id, cmd, from, to, out) =>
+    line({ timestamp: at(from), type: "response_item", payload: { type: "custom_tool_call", call_id: id, name: "exec", input: `const r = await tools.exec_command({cmd:${JSON.stringify(cmd)},workdir:"/w"}); text(r.output)` } }) +
+    line({ timestamp: at(to), type: "response_item", payload: { type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: "Script completed\nOutput:\n" }, { type: "input_text", text: out }] } });
+  const meta = line({ timestamp: at("08:59"), type: "session_meta", payload: { id: tid(1), cwd: "/r/vekt0r" } });
+  const first = meta + run("c1", "git push -u origin feat/y", "09:00", "09:05", "To gitlab.com:oddh/vekt0r.git\n * [new branch]      HEAD -> feat/y\n") +
+    run("c2", "git rebase origin/stage", "09:20", "09:21", "Successfully rebased") + "{broken";
+  fs.writeFileSync(log, first);
+  fs.writeFileSync(other, run("o1", "rm -rf x", "09:00", "09:00", "exec command rejected by user"));
+  // an older Codex: function_call with JSON arguments, and the shell's output wrapped in JSON
+  fs.writeFileSync(old, line({ timestamp: at("10:00"), type: "response_item", payload: { type: "function_call", call_id: "f1", name: "shell", arguments: JSON.stringify({ command: ["git", "push"] }) } }) +
+    line({ timestamp: at("10:01"), type: "response_item", payload: { type: "function_call_output", call_id: "f1", output: JSON.stringify({ output: "To gitlab.com:oddh/vekt0r.git\n + a...b feat/z -> feat/z (forced update)\n" }) } }));
+  const state = codexState([
+    { id: tid(1), title: "first prompt", name: "ODD-9: codex work", cwd: "/r/vekt0r/.claude/worktrees/w", log },
+    { id: tid(2), title: "spawned", cwd: "/r/vekt0r", log: old, parent: tid(1) },
+    { id: tid(3), title: "elsewhere", cwd: "/r/other", log: other },
+  ]);
+  await syncSessions(d, "/nonexistent", state);
+  await syncCodexLogs(d, state, "vekt0r");
+  const pushes = () => d.prepare("select branch, at, ended, cli, rebase from push order by at").all().map((r) => ({ ...r }));
+  assert.deepEqual(pushes(), [
+    { branch: "feat/y", at: at("09:00"), ended: at("09:05"), cli: tid(1), rebase: null },
+    { branch: "feat/z", at: at("10:00"), ended: at("10:01"), cli: tid(2), rebase: null },
+  ]);
+  assert.deepEqual({ ...d.prepare("select * from session where cli = ?").get(tid(2)) }, { cli: tid(2), app: tid(1), title: "ODD-9: codex work" }, "a spawned thread belongs to its parent");
+  assert.equal(d.prepare("select count(*) as n from blocked").get().n, 0, "a thread in another repository isn't read");
+  fs.writeFileSync(log, first.replace("{broken", "") + run("c3", "git push --force-with-lease", "09:25", "09:30", "To gitlab.com:oddh/vekt0r.git\n + a...b HEAD -> feat/y (forced update)\n") +
+    run("c4", "git reset --hard", "09:40", "09:40", "Command blocked by PreToolUse hook: no resets"));
+  await syncCodexLogs(d, state, "vekt0r");
+  await syncCodexLogs(d, state, "vekt0r");
+  assert.deepEqual(pushes().map((p) => [p.branch, p.at, p.rebase]), [["feat/y", at("09:00"), null], ["feat/y", at("09:25"), at("09:20")], ["feat/z", at("10:00"), null]]);
+  assert.deepEqual(d.prepare("select id, by, tool, cli from blocked").all().map((r) => ({ ...r })), [{ id: "c4", by: "Hook", tool: "exec_command", cli: tid(1) }]);
 });

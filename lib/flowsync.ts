@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { codexRows, codexState } from "./codex.ts";
 import { type Db, atOnce, flowDb, getMeta, iso, setMeta } from "./flowdb.ts";
 import { type Api, glab, project } from "./gitlab.ts";
 import { REF, REPO } from "./release.ts";
@@ -102,8 +103,26 @@ export function blockOf(text: string): { by: string; reason: string } | null {
   return { by, reason: by === "Auto mode" ? (head.match(/Reason: \[([^\]]{1,60})\]/)?.[1] ?? (head.includes("no verdict") ? "No verdict" : "")) : "" };
 }
 
-/** Which app session each transcript belongs to, from the desktop app's own files (not a public format; the links stop working if they move). */
-export async function syncSessions(db: Db, store = path.join(os.homedir(), "Library/Application Support/Claude/claude-code-sessions")) {
+// Codex's words for the same stops. shortcut: read from the Codex binary, not seen in a real log; its auto review's refusals and sandbox denials (plain "Operation not permitted") are not counted.
+const CODEX_BLOCKS: [string, RegExp][] = [
+  ["Hook", /blocked by PreToolUse hook/],
+  ["You", /\b(exec command|patch) rejected by user|command aborted by user/],
+];
+
+/** Who stopped a Codex tool call, from what the call got back; null for an ordinary result. */
+export function codexBlockOf(text: string): { by: string; reason: string } | null {
+  const head = text.slice(0, 600);
+  const by = CODEX_BLOCKS.find(([, r]) => r.test(head))?.[0];
+  return by ? { by, reason: "" } : null;
+}
+
+/** Which app session each transcript belongs to, from the apps' own files (not a public format; the links stop working if they move). */
+export async function syncSessions(db: Db, store = path.join(os.homedir(), "Library/Application Support/Claude/claude-code-sessions"), codex = codexState()) {
+  // a Codex thread is its own transcript; one it spawned counts as its parent's, as a Claude subagent does. A name once Codex gives one, else the first prompt
+  const threads = codexRows(codex, `select t.id as cli, coalesce(e.parent_thread_id, t.id) as app, coalesce(nullif(p.name, ''), p.title, nullif(t.name, ''), t.title) as title from threads t left join thread_spawn_edges e on e.child_thread_id = t.id left join threads p on p.id = e.parent_thread_id`);
+  atOnce(db, () => {
+    for (const t of threads) db.prepare("insert or replace into session values (?, ?, ?)").run(String(t.cli), String(t.app), String(t.title));
+  });
   const files = (await fs.promises.readdir(store, { recursive: true }).catch(() => [] as string[])).filter((f) => /(^|\/)local_[0-9a-f-]{36}\.json$/.test(f));
   for (const f of files) {
     const file = path.join(store, f);
@@ -159,65 +178,113 @@ async function readAgent(db: Db, file: string, cli: string) {
   });
 }
 
+const OVERLAP = 512 * 1024; // read a little again, to find the call that a new result answers
+
+/** Reads the part of a log not read before, line by line, then saves what it found and how far it got. */
+async function scanLog(db: Db, file: string, read: (line: string) => void, save: () => void) {
+  try {
+    const { size } = await fs.promises.stat(file);
+    const seen = Number(db.prepare("select size from scanned where file = ?").get(file)?.size ?? 0);
+    if (size === seen) return;
+    const from = size < seen ? 0 : Math.max(0, seen - OVERLAP);
+    let rest = "";
+    for await (const chunk of fs.createReadStream(file, { start: from, end: size - 1, encoding: "utf8" })) {
+      const parts = (rest + chunk).split("\n");
+      rest = parts.pop()!;
+      parts.forEach(read);
+    }
+    read(rest);
+    atOnce(db, () => {
+      save();
+      db.prepare("insert or replace into scanned values (?, ?)").run(file, size);
+    });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error(`session log, ${file}: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+const REBASE = /\bgit\b[^\n]*\srebase\s(?!--(abort|continue|skip))/;
+const PUSHED = /^ [ *+] .*? -> (\S+)/gm;
+const pushOf = (id: string, said: string, call: { at: string }, at: string, cli: string, rebase: string | null) => {
+  const near = rebase && Date.parse(at) - Date.parse(rebase) < 2 * 3600_000 ? rebase : null;
+  return [...said.matchAll(PUSHED)].map(([, branch]) => [`${id} ${branch}`, branch, call.at, at, cli, near, said.includes("pre-push docs check") ? 1 : 0]);
+};
+const saveHits = (db: Db, hits: string[][], pushes: (string | number | null)[][]) => {
+  for (const h of hits) db.prepare("insert or ignore into blocked values (?, ?, ?, ?, ?, ?)").run(...(h as [string, string, string, string, string, string]));
+  for (const p of pushes) db.prepare("insert or ignore into push values (?, ?, ?, ?, ?, ?, ?)").run(...p);
+};
+
 // Claude Code deletes its logs after about a month, so what the page needs is copied here: blocked calls, pushes and subagents' times.
 // Of a blocked call only the tool's name and the kind of reason are kept, never the call.
 export async function syncLogs(db: Db, root = path.join(os.homedir(), ".claude/projects"), match = REPO.split("/")[1]) {
-  const OVERLAP = 512 * 1024; // read a little again, to find the call that a new result answers
   const dirs = await fs.promises.readdir(root).catch(() => [] as string[]);
   for (const dir of dirs.filter((d) => d.includes(match))) {
     const files = (await fs.promises.readdir(path.join(root, dir), { recursive: true })).sort();
     for (const f of files) {
       if (f.endsWith(".meta.json") && f.includes(`${path.sep}subagents${path.sep}`)) await readAgent(db, path.join(root, dir, f), f.split(path.sep)[0]).catch(() => {}); // half-written or without a log: tried again next time
       if (!f.endsWith(".jsonl")) continue;
-      const file = path.join(root, dir, f);
-      try {
-        const { size } = await fs.promises.stat(file);
-        const seen = Number(db.prepare("select size from scanned where file = ?").get(file)?.size ?? 0);
-        if (size === seen) continue;
-        const from = size < seen ? 0 : Math.max(0, seen - OVERLAP);
-        const tools = new Map<string, { name: string; at: string }>();
-        const hits: string[][] = [], pushes: (string | number | null)[][] = [];
-        let rebase: string | null = null;
-        const cli = f.split(path.sep)[0].replace(/\.jsonl$/, ""); // a subagent's log is in its session's folder
-        const lines = fs.createReadStream(file, { start: from, end: size - 1, encoding: "utf8" });
-        let rest = "";
-        const read = (line: string) => {
-          const use = line.includes('"tool_use"'), bad = line.includes('"is_error":true'), push = line.includes(`To gitlab.com:${REPO}`);
-          if (!use && !bad && !push) return;
-          let d: any;
-          try { d = JSON.parse(line); } catch { return; } // the first line after an offset, or one still being written
-          if (!Array.isArray(d.message?.content)) return;
-          for (const b of d.message.content) {
-            if (b?.type === "tool_use" && d.timestamp) {
-              tools.set(b.id, { name: String(b.name).split("__").at(-1)!, at: iso(d.timestamp) });
-              if (/\bgit\b[^\n]*\srebase\s(?!--(abort|continue|skip))/.test(String(b.input?.command ?? ""))) rebase ??= iso(d.timestamp);
-            }
-            if (b?.type !== "tool_result" || !d.timestamp) continue;
-            const said = text(b.content), call = tools.get(b.tool_use_id);
-            if (push && call) for (const [, branch] of said.matchAll(/^ [ *+] .*? -> (\S+)/gm)) {
-              const near = rebase && Date.parse(d.timestamp) - Date.parse(rebase) < 2 * 3600_000 ? rebase : null;
-              pushes.push([`${b.tool_use_id} ${branch}`, branch, call.at, iso(d.timestamp), cli, near, said.includes("pre-push docs check") ? 1 : 0]);
-              rebase = null;
-            }
-            const why = b.is_error ? blockOf(said) : null;
-            if (why) hits.push([b.tool_use_id, iso(d.timestamp), why.by, call?.name ?? "unknown", why.reason, cli]);
+      const tools = new Map<string, { name: string; at: string }>();
+      const hits: string[][] = [], pushes: (string | number | null)[][] = [];
+      let rebase: string | null = null;
+      const cli = f.split(path.sep)[0].replace(/\.jsonl$/, ""); // a subagent's log is in its session's folder
+      const read = (line: string) => {
+        const use = line.includes('"tool_use"'), bad = line.includes('"is_error":true'), push = line.includes(`To gitlab.com:${REPO}`);
+        if (!use && !bad && !push) return;
+        let d: any;
+        try { d = JSON.parse(line); } catch { return; } // the first line after an offset, or one still being written
+        if (!Array.isArray(d.message?.content)) return;
+        for (const b of d.message.content) {
+          if (b?.type === "tool_use" && d.timestamp) {
+            tools.set(b.id, { name: String(b.name).split("__").at(-1)!, at: iso(d.timestamp) });
+            if (REBASE.test(String(b.input?.command ?? ""))) rebase ??= iso(d.timestamp);
           }
-        };
-        for await (const chunk of lines) {
-          const parts = (rest + chunk).split("\n");
-          rest = parts.pop()!;
-          parts.forEach(read);
+          if (b?.type !== "tool_result" || !d.timestamp) continue;
+          const said = text(b.content), call = tools.get(b.tool_use_id);
+          if (push && call) {
+            const found = pushOf(b.tool_use_id, said, call, iso(d.timestamp), cli, rebase);
+            if (found.length) (pushes.push(...found), (rebase = null));
+          }
+          const why = b.is_error ? blockOf(said) : null;
+          if (why) hits.push([b.tool_use_id, iso(d.timestamp), why.by, call?.name ?? "unknown", why.reason, cli]);
         }
-        read(rest);
-        atOnce(db, () => {
-          for (const h of hits) db.prepare("insert or ignore into blocked values (?, ?, ?, ?, ?, ?)").run(...(h as [string, string, string, string, string, string]));
-          for (const p of pushes) db.prepare("insert or ignore into push values (?, ?, ?, ?, ?, ?, ?)").run(...p);
-          db.prepare("insert or replace into scanned values (?, ?)").run(file, size);
-        });
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error(`session log, ${file}: ${e instanceof Error ? e.message : e}`);
-      }
+      };
+      await scanLog(db, path.join(root, dir, f), read, () => saveHits(db, hits, pushes));
     }
+  }
+}
+
+/** The same history from Codex's logs: one rollout file per thread, found through its state database by the thread's folder. */
+export async function syncCodexLogs(db: Db, state = codexState(), match = REPO.split("/")[1]) {
+  for (const t of codexRows(state, "select id, rollout_path as log from threads where cwd like ?", `%${match}%`)) {
+    const cli = String(t.id);
+    const tools = new Map<string, { name: string; at: string }>();
+    const hits: string[][] = [], pushes: (string | number | null)[][] = [];
+    let rebase: string | null = null;
+    const read = (line: string) => {
+      if (!line.includes('"custom_tool_call') && !line.includes('"function_call')) return; // calls and their outputs
+      let d: any;
+      try { d = JSON.parse(line); } catch { return; }
+      const p = d.payload;
+      if (d.type !== "response_item" || !p?.call_id || !d.timestamp) return;
+      const at = iso(d.timestamp);
+      if (p.type === "custom_tool_call" || p.type === "function_call") {
+        const input = String(p.input ?? p.arguments ?? "");
+        // Codex runs most tools through its exec script, so the tool it calls is named in the script
+        tools.set(p.call_id, { name: (input.match(/\btools\.(\w+)\(/)?.[1] ?? String(p.name)).split("__").at(-1)!, at });
+        if (REBASE.test(input)) rebase ??= at;
+        return;
+      }
+      let said = typeof p.output === "string" ? p.output : text(p.output);
+      if (said.startsWith("{")) try { said = String(JSON.parse(said).output ?? said); } catch {} // older Codex wraps a shell's output in JSON
+      const call = tools.get(p.call_id);
+      if (call && said.includes(`To gitlab.com:${REPO}`)) {
+        const found = pushOf(p.call_id, said, call, at, cli, rebase);
+        if (found.length) (pushes.push(...found), (rebase = null));
+      }
+      const why = codexBlockOf(said);
+      if (why) hits.push([p.call_id, at, why.by, call?.name ?? "unknown", why.reason, cli]);
+    };
+    await scanLog(db, String(t.log), read, () => saveHits(db, hits, pushes));
   }
 }
 
@@ -230,7 +297,7 @@ export function sync(db = flowDb(), now = Date.now()): Promise<void> {
   if (now - state.at < FRESH) return Promise.resolve();
   state.at = now;
   state.running = (async () => {
-    const got = await Promise.allSettled([syncGitlab(db), syncSessions(db, process.env.DASHBOARD_APP_SESSIONS || undefined).then(() => syncLogs(db, process.env.DASHBOARD_LOGS || undefined))]);
+    const got = await Promise.allSettled([syncGitlab(db), syncSessions(db, process.env.DASHBOARD_APP_SESSIONS || undefined).then(() => Promise.all([syncLogs(db, process.env.DASHBOARD_LOGS || undefined), syncCodexLogs(db)]))]);
     state.error = got.flatMap((r) => (r.status === "rejected" ? [String(r.reason?.message ?? r.reason)] : [])).join("; ");
     if (state.error) console.error(`flow: ${state.error}`);
   })().finally(() => (state.running = undefined));

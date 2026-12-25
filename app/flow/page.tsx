@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import type { averages, blockedView, issueList, issueView, queueView, Result, StepInfo } from "../../lib/flow";
 import STEPS from "../../lib/steps.json";
 import { copyText } from "../../lib/copy";
+import { appOf } from "../../lib/links";
 import { Icon, Nav, ThemeSwitch } from "../parts";
 
 const steps = STEPS as StepInfo[];
@@ -57,16 +58,17 @@ const Table = ({ head, children, label }: { head: (string | [string])[]; childre
   </div>
 );
 
-/** Opens the session in the Claude app. Its link can't carry a message, so Nudge copies one for the owner to paste there. */
+/** Opens the session in the Claude or Codex app. Its link can't carry a message, so Nudge copies one for the owner to paste there. */
 function SessionLinks({ app, about }: { app: string; about: string }) {
   const [said, setSaid] = useState("");
-  if (!/^local_[0-9a-f-]{36}$/.test(app)) return null;
-  const href = `claude://claude.ai/epitaxy/${app}`;
+  const runner = appOf(app);
+  if (!runner) return null;
+  const { name, href } = runner;
   const nudge = `Where does ${about} stand? If something blocks it, fix it and continue. If you need something from me, put it on a dashboard card.`;
   return (
     <div className="session">
-      <a className="open" href={href} aria-label={`Open the session of ${about} in Claude`}>Open in Claude</a>
-      <a className="open" href={href} aria-label={`Nudge the session of ${about}: copies a message and opens it in Claude`} onClick={() => void copyText(nudge).then((ok) => setSaid(ok ? "Message copied. Paste it in the session." : "Could not copy the message."))}>Nudge</a>
+      <a className="open" href={href} aria-label={`Open the session of ${about} in ${name}`}>Open in {name}</a>
+      <a className="open" href={href} aria-label={`Nudge the session of ${about}: copies a message and opens it in ${name}`} onClick={() => void copyText(nudge).then((ok) => setSaid(ok ? "Message copied. Paste it in the session." : "Could not copy the message."))}>Nudge</a>
       <span className="small-text" role="status">{said}</span>
     </div>
   );

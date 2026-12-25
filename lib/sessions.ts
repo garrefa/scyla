@@ -1,7 +1,8 @@
-// Claude sessions active lately, read from the Claude desktop app's own session records (read only).
+// Claude and Codex sessions active lately, read from each app's own session records (read only).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { CODEX_TITLE, CODEX_VISIBLE, codexRows, codexState } from "./codex.ts";
 
 export type Session = { id: string; title: string; lastActive: number };
 
@@ -9,14 +10,13 @@ export type Session = { id: string; title: string; lastActive: number };
 const DIR = process.env.DASHBOARD_CLAUDE_SESSIONS || path.join(os.homedir(), "Library/Application Support/Claude/claude-code-sessions");
 const WEEK = 7 * 24 * 60 * 60_000;
 
-export function recentSessions(dir = DIR, now = Date.now()): Session[] {
-  let files: string[];
+export function recentSessions(dir = DIR, now = Date.now(), codex = codexState()): Session[] {
+  const out: Session[] = codexRows(codex, `select id, ${CODEX_TITLE} as title, recency_at_ms as at from threads where ${CODEX_VISIBLE} and recency_at_ms >= ?`, now - WEEK)
+    .map((t) => ({ id: String(t.id), title: String(t.title || "Untitled session"), lastActive: Number(t.at) }));
+  let files: string[] = [];
   try {
     files = fs.readdirSync(dir, { recursive: true, encoding: "utf8" });
-  } catch {
-    return []; // no Claude app here (another OS or user)
-  }
-  const out: Session[] = [];
+  } catch {} // no Claude app here (another OS or user)
   for (const f of files) {
     if (!/(^|[\\/])local_[^\\/]+\.json$/.test(f)) continue;
     try {

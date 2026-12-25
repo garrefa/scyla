@@ -201,14 +201,37 @@ def add_details(a, options):
 
 
 APP_ID = re.compile(r"^local_[0-9a-f-]{36}$")
+CODEX_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 def app_session():
-    """The Claude app session running this command: its id and title, or None outside the desktop app."""
+    """The Claude app session or Codex thread running this command: its id and title, or None outside both."""
+    # Codex first: a Codex run started from a Claude session inherits the Claude variable, never the other way round
+    tid = os.environ.get("CODEX_THREAD_ID", "")
+    if CODEX_ID.match(tid):
+        return {"id": tid, "title": codex_title(tid)[:120]}
     sid = os.environ.get("CLAUDE_CODE_HOST_SESSION_ID", "")
     if not APP_ID.match(sid):
         return None
     return {"id": sid, "title": str(app_record(sid).get("title") or "")[:120]}
+
+
+def codex_title(tid):
+    """A Codex thread's title from Codex's own state database; empty when it can't be read."""
+    # shortcut: ~/.codex/state_<n>.sqlite is not a public format; <n> is its schema version, so the highest is read
+    files = sorted((Path.home() / ".codex").glob("state_*.sqlite"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0))
+    f = os.environ.get("DASHBOARD_CODEX_STATE") or (str(files[-1]) if files else "")
+    if not f:
+        return ""
+    try:
+        db = sqlite3.connect(f"{Path(f).as_uri()}?mode=ro", uri=True, timeout=2)
+        try:
+            row = db.execute("select coalesce(nullif(name, ''), title) from threads where id = ?", (tid,)).fetchone()  # name once Codex has given one, else the first prompt
+        finally:
+            db.close()
+        return str(row[0] or "") if row else ""
+    except sqlite3.Error:
+        return ""
 
 
 def app_record(sid):
@@ -232,6 +255,8 @@ def flow_db():
 def this_session():
     """The app session that runs this command, and its transcript's id, which joins it to everything else in the database."""
     app = app_session() or {"id": "", "title": ""}
+    if CODEX_ID.match(app["id"]):
+        return app, app["id"]  # a Codex thread is its own transcript
     return app, str(app_record(app["id"]).get("cliSessionId") or "") if app["id"] else ""
 
 
@@ -491,7 +516,7 @@ def cmd_selftest(_):
             cmd_set(ns)
             c = cards()[0]
             assert c["links"] == [{"label": "Page", "url": "../x/index.html"}]
-            assert c["app"] is None or APP_ID.match(c["app"]["id"])
+            assert c["app"] is None or APP_ID.match(c["app"]["id"]) or CODEX_ID.match(c["app"]["id"])
             assert c["commands"] == [] and c["background"]["checked"] == []
             assert c["options"][1] == {"answer": "B", "means": "two PRs"} and c["recommend"] == 0
             bad = [dict(about=""), dict(needs="A? B?"), dict(option=["A :: x"]), dict(option=["A", "B"]),
@@ -586,6 +611,15 @@ def cmd_selftest(_):
             subprocess.run(["git", "-C", str(wt), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
             subprocess.run(["git", "-C", str(wt), "worktree", "add", "-q", str(wt / ".claude" / "worktrees" / "w1")], check=True)
             assert tag(str(wt / ".claude" / "worktrees" / "w1")) == "repo"
+            # a Codex thread: its id and title from Codex's state database, and it is its own transcript
+            tid = "01a2ae7c-0bf8-7501-ade9-4eaa7c28ad49"
+            st = Path(d) / "state_9.sqlite"
+            sdb = sqlite3.connect(st); sdb.execute("create table threads (id text, title text, name text)"); sdb.execute("insert into threads values (?, 'the first prompt', 'ODD-9: codex')", (tid,)); sdb.commit(); sdb.close()
+            with __import__("unittest.mock").mock.patch.dict(os.environ, CODEX_THREAD_ID=tid, CLAUDE_CODE_HOST_SESSION_ID="local_" + "0" * 36, DASHBOARD_CODEX_STATE=str(st)):
+                assert this_session() == ({"id": tid, "title": "ODD-9: codex"}, tid)
+            with __import__("unittest.mock").mock.patch.dict(os.environ, CODEX_THREAD_ID="../x", DASHBOARD_CODEX_STATE=str(Path(d) / "none.sqlite")):
+                os.environ.pop("CLAUDE_CODE_HOST_SESSION_ID", None)
+                assert app_session() is None and codex_title(tid) == ""  # a bad id, and no state file to read
             k = key()
             assert k == key() and (DATA / ".key").stat().st_mode & 0o777 == 0o600
             with __import__("unittest.mock").mock.patch.dict(os.environ, DASHBOARD_BIND=" 127.0.0.1, ::1,"):

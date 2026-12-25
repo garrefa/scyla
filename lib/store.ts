@@ -42,7 +42,7 @@ export type Card = {
   recommend?: number | null; // index into options
   why?: string;
   decision?: string; // a decision page's path inside the decision-docs folder
-  app?: { id: string; title: string } | null; // the Claude app session that wrote the card
+  app?: { id: string; title: string } | null; // the Claude app session or Codex thread that wrote the card
   commands?: string[]; // one per line, in the order to run them
   background?: { checked: string[]; ruled_out: string[]; assumptions: string[] };
   links?: { label: string; url: string }[];

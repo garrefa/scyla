@@ -1,9 +1,10 @@
-// Stuck work: a card's open merge request that can't merge, or a "working" card whose Claude session has gone quiet.
+// Stuck work: a card's open merge request that can't merge, or a "working" card whose Claude or Codex session has gone quiet.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { codexRows, codexState } from "./codex.ts";
 import { glab, project } from "./gitlab.ts";
-import { MR_URL } from "./links.ts";
+import { CODEX_ID, MR_URL } from "./links.ts";
 import type { Card } from "./store";
 
 export type View = (url: string) => Promise<any>;
@@ -39,6 +40,7 @@ async function problemsOf(url: string, api: View): Promise<string[]> {
 
 /** When the app session last did anything, subagents included (ms); null when its files can't be found. */
 export function lastActivity(id: string, home = os.homedir()): number | null {
+  if (CODEX_ID.test(id)) return codexActivity(id, codexState(home));
   if (!/^local_[0-9a-f-]{36}$/.test(id)) return null;
   const list = (dir: string) => {
     try {
@@ -69,6 +71,20 @@ export function lastActivity(id: string, home = os.homedir()): number | null {
   } catch {
     return null;
   }
+}
+
+/** When a Codex thread or one it spawned last wrote anything (ms); null when Codex doesn't know it. */
+export function codexActivity(id: string, state: string | null): number | null {
+  const rows = codexRows(state, "select updated_at_ms as at, rollout_path as log from threads where id = ? or id in (select child_thread_id from thread_spawn_edges where parent_thread_id = ?)", id, id);
+  if (!rows.length) return null;
+  let last = 0;
+  for (const r of rows) {
+    last = Math.max(last, Number(r.at) || 0);
+    try {
+      last = Math.max(last, fs.statSync(String(r.log)).mtimeMs); // the log moves on during a long turn, the row only between turns
+    } catch {} // Codex prunes old logs; the row's time stays
+  }
+  return last || null;
 }
 
 // shortcut: one tool call or command that writes nothing for 15 minutes counts as idle; so does a session waiting on others

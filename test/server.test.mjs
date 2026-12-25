@@ -35,7 +35,7 @@ fs.writeFileSync(path.join(docs, "proj", "hand.html"), `<!doctype html>\n<html l
 fs.writeFileSync(path.join(docs, "proj", "loose.html"), `<html data-page-type="decision"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">`);
 fs.writeFileSync(path.join(data, "outside.html"), `<html data-page-type="decision">${csp}`);
 fs.symlinkSync(path.join(data, "outside.html"), path.join(docs, "proj", "link.html"));
-const env = { ...process.env, DASHBOARD_GLAB: fakeGlab, DASHBOARD_DATA: data, DASHBOARD_DOCS: docs, DASHBOARD_LOGS: path.join(data, "logs"), DASHBOARD_APP_SESSIONS: path.join(data, "app"), DASHBOARD_BIND: "127.0.0.1", DASHBOARD_PORT: "0", NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, DASHBOARD_GLAB: fakeGlab, DASHBOARD_DATA: data, DASHBOARD_DOCS: docs, DASHBOARD_LOGS: path.join(data, "logs"), DASHBOARD_APP_SESSIONS: path.join(data, "app"), DASHBOARD_CODEX_STATE: path.join(data, "codex", "state_5.sqlite"), DASHBOARD_BIND: "127.0.0.1", DASHBOARD_PORT: "0", NEXT_TELEMETRY_DISABLED: "1" };
 const cli = (...args) => execFileSync(path.join(root, "dashboard"), args, { env, encoding: "utf8" });
 let server, base, key;
 

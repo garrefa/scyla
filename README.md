@@ -1,6 +1,6 @@
 # Scylla Cave
 
-A live web page with one card per Claude Code session. A session that waits for you (a decision, an approval, a command only you can run) puts its question on a card; you answer on the page, and the answer wakes the waiting session.
+A live web page with one card per Claude Code or Codex session. A session that waits for you (a decision, an approval, a command only you can run) puts its question on a card; you answer on the page, and the answer wakes the waiting session.
 
 It has three parts:
 
@@ -82,6 +82,20 @@ New Claude Code sessions load the skill. Sessions that are already open don't, s
 Send a message to every other active Claude session (not archived) telling it: "The dashboard skill is now installed at ~/.claude/skills/dashboard. Read ~/.claude/skills/dashboard/SKILL.md now and follow it from here on: keep your card on the dashboard current with `~/.claude/skills/dashboard/dashboard`, and put anything that waits on me on a card." Then tell me which sessions you messaged and which you could not reach.
 ```
 
+For Codex, link the same folder into Codex's skills folder; new Codex threads load it:
+
+```sh
+mkdir -p ~/.codex/skills
+ln -s "$PWD/skills/dashboard" ~/.codex/skills/dashboard
+```
+
+Codex's sandbox lets a session write only inside its own workspace, so `dashboard set` and `wait` fail there with "Operation not permitted". Let it write the dashboard's `data/` folder (or your `DASHBOARD_DATA`) in `~/.codex/config.toml`, with the full path:
+
+```toml
+[sandbox_workspace_write]
+writable_roots = ["/path/to/scylla-cave/data"]
+```
+
 ### 7. Install the decision-page skill (optional)
 
 Decision pages let Claude ask you several questions on one page that a card opens (see [Decision pages](#decision-pages)). The skill brings its own page generator, so it needs only Node:
@@ -126,9 +140,9 @@ The boxes in the top row of the Cards page come from two folders, and the page s
 
 [`widgets/README.md`](widgets/README.md) has the details.
 
-### Claude sessions row
+### Sessions row
 
-Under the widgets, a second row shows one box per Claude Code session (Claude desktop app) that was active in the last 7 days and is not archived, newest first. It reads the desktop app's session files in `~/Library/Application Support/Claude/claude-code-sessions/` (set `DASHBOARD_CLAUDE_SESSIONS` to point elsewhere) and shows only on a device with the key. Without that folder the row is hidden.
+Under the widgets, a second row shows one box per Claude Code session (Claude desktop app) and per Codex thread that was active in the last 7 days and is not archived, newest first; hover a box for its app and time. It reads the desktop app's session files in `~/Library/Application Support/Claude/claude-code-sessions/` (set `DASHBOARD_CLAUDE_SESSIONS` to point elsewhere) and Codex's `threads` table in `~/.codex/state_<n>.sqlite`, read only (set `DASHBOARD_CODEX_STATE` to point elsewhere). Codex's own list rules apply: no archived, empty or attached threads. It shows only on a device with the key, and is hidden when neither app is there.
 
 ## Run it at login (optional, macOS)
 
@@ -200,9 +214,9 @@ dashboard url              # the page addresses with your key; open one once per
 - `--status`: `waiting` (needs you), `working` or `done`.
 - `--workspace`: a tag the page filters by. The default is the main repository's folder name (a worktree gets its repository's name), or the current folder's name outside a repository. A folder path becomes its repository's name.
 - `--link`: a full `https://` address, or a path on the decision-docs server (port 8790), such as `../abc-412-drop-columns/index.html`.
-- After a waiting `set`, run `dashboard wait <session>` as a background command. It checks every second, marks the card "listening", and marks it "answer received" when it hands over the answer. A waiting card without it shows "not listening".
-- An answered card moves from Needs you to Working at once. If the session doesn't pick the answer up within 15 seconds, the card says so and links "open it in Claude".
-- `set` records which Claude app session wrote the card (from `CLAUDE_CODE_HOST_SESSION_ID`), so the page names the session and links "Open in Claude".
+- After a waiting `set`, run `dashboard wait <session>` as a background command (in Codex, in the foreground: it has no background commands). It checks every second, marks the card "listening", and marks it "answer received" when it hands over the answer. A waiting card without it shows "not listening".
+- An answered card moves from Needs you to Working at once. If the session doesn't pick the answer up within 15 seconds, the card says so and links "open it in Claude" (or Codex).
+- `set` records which Claude app session or Codex thread wrote the card (from `CODEX_THREAD_ID`, else `CLAUDE_CODE_HOST_SESSION_ID`), so the page names the session and links "Open in Claude" or "Open in Codex" (`codex://threads/<id>`).
 - `--sub`: a subagent or background job as `name:status:note`.
 - `set` replaces the whole card. It also clears "Answer sent".
 - No secrets on a card.

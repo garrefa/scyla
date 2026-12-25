@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { lastActivity, prProblems, stuckWork } from "../lib/stuck.ts";
+import { codexActivity, lastActivity, prProblems, stuckWork } from "../lib/stuck.ts";
+import { codexState, tid } from "./codex-state.mjs";
 
 const open = (more) => ({ state: "opened", has_conflicts: false, head_pipeline: { status: "success" }, ...more });
 
@@ -44,5 +45,22 @@ test("last activity: the newest of the app record, the transcript and subagent f
   assert.equal(lastActivity(id, home), 3000);
   assert.equal(lastActivity("../x", home), null);
   assert.equal(lastActivity(id.replace(/0/g, "2"), home), null);
+  fs.rmSync(home, { recursive: true });
+});
+
+test("last activity of a Codex thread: the newest of its row, its log and the threads it spawned", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "stuck-"));
+  const log = path.join(home, "rollout.jsonl"), childLog = path.join(home, "child.jsonl");
+  for (const [f, t] of [[log, 2], [childLog, 5]]) {
+    fs.writeFileSync(f, "");
+    fs.utimesSync(f, t, t);
+  }
+  fs.mkdirSync(path.join(home, ".codex"));
+  codexState([{ id: tid(1), at: 1000, log }, { id: tid(2), at: 4000, log: childLog, parent: tid(1) }, { id: tid(3), at: 9000 }], path.join(home, ".codex"));
+  assert.equal(lastActivity(tid(1), home), 5000, "the child's log is newest");
+  fs.rmSync(childLog);
+  assert.equal(lastActivity(tid(1), home), 4000, "a pruned log leaves the row's time");
+  assert.equal(lastActivity(tid(9), home), null, "a thread Codex doesn't know");
+  assert.equal(codexActivity(tid(1), null), null, "no Codex here");
   fs.rmSync(home, { recursive: true });
 });
