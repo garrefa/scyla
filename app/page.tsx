@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PrState } from "../lib/releases";
 import type { Info } from "../lib/sessioninfo";
 import { appOf, linkName } from "../lib/links";
@@ -7,18 +7,20 @@ import { NUDGE, answerText, isSet, questionsOf, type Draft } from "../lib/questi
 import { ago, isAnswered } from "../lib/notices";
 import type { Card } from "../lib/store";
 import { useFeed } from "./notices";
+import { CardModal, HoldReset, ProcView } from "./cardparts";
 import { widgets } from "../widgets";
 import { Background, Blocks, Commands, Context, CopyScope, Icon, Nav, Questions, Rich, ThemeSwitch, selecting } from "./parts";
 
 type Col = "waiting" | "working" | "done";
 const COLS: { id: Col; title: string; empty: string }[] = [
-  { id: "waiting", title: "Needs you", empty: "" },
   { id: "working", title: "Working", empty: "No session is working." },
+  { id: "waiting", title: "Needs you", empty: "" },
   { id: "done", title: "Done or ready", empty: "Nothing finished yet." },
 ];
 const KEY = "dashboard-key";
 const WS = "dashboard-workspace";
 const DRAFTS = "dashboard-drafts";
+const HIDE_SESSIONS = "dashboard-hide-sessions";
 // drafts belong to a question's text, so a rewritten card never shows an answer to another question
 const draftKey = (session: string, question: string) => `${session}|${question}`;
 
@@ -58,7 +60,6 @@ export default function Page() {
   const [alerts, setAlerts] = useState<Record<string, string[]>>({}); // why a card's work is stuck
   const [info, setInfo] = useState<Record<string, Info>>({}); // what each card's session is doing
   const [doneN, setDoneN] = useState<number | null>(null); // finished since the last reset
-  const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, string | null>>({}); // the column and version a card was opened in; a move or a rewrite closes it
   const docDialog = useRef<HTMLDialogElement>(null);
   const docFrame = useRef<HTMLIFrameElement>(null);
@@ -93,6 +94,12 @@ export default function Page() {
 
   // Claude and Codex sessions active in the last 7 days: every minute
   const [sessions, setSessions] = useState<{ id: string; title: string; lastActive: number }[]>([]);
+  const [hideSessions, setHideSessions] = useState(false); // remembered per browser
+  useEffect(() => setHideSessions(localStorage.getItem(HIDE_SESSIONS) === "1"), []);
+  const toggleSessions = () => {
+    localStorage.setItem(HIDE_SESSIONS, hideSessions ? "0" : "1");
+    setHideSessions(!hideSessions);
+  };
   useEffect(() => {
     if (!key) return;
     const load = () => fetch("/api/sessions", { headers: { "X-Dashboard-Key": key } }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setSessions(d.sessions)).catch(() => {});
@@ -206,20 +213,36 @@ export default function Page() {
     if (!r?.ok) setErrors((x) => ({ ...x, [session]: r?.status === 403 ? "Wrong or missing key." : "Could not dismiss." }));
   }
 
-  async function dismissAll() {
-    const done = by("done");
-    if (!confirm(`Dismiss ${done.length} card${done.length === 1 ? "" : "s"} in Done or ready? They move to data/dismissed/ and come back if their session updates them.`)) return;
-    setBusy(true);
-    await Promise.all(done.map((c) => dismiss(c.session)));
-    setBusy(false);
-  }
-
   async function resetDone() {
-    if (!confirm(`Reset the done count (${doneN}) to zero?`)) return;
     const r = await fetch("/api/done", { method: "POST", headers: { "X-Dashboard-Key": key } }).catch(() => null);
     if (r?.ok) setDoneN((await r.json()).count);
-    else alert(r?.status === 403 ? "Wrong or missing key." : "Could not reset the done count.");
+    return !!r?.ok;
   }
+
+  // a 1-second hold on a working card turns it to its processes; the click that ends the hold doesn't open the card
+  const [flip, setFlip] = useState("");
+  const unflip = useCallback(() => setFlip(""), []);
+  const holdTimer = useRef(0);
+  const held = useRef("");
+  const stopHold = () => {
+    clearTimeout(holdTimer.current);
+    holdTimer.current = 0;
+  };
+  const holdToFlip = (session: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      stopHold();
+      holdTimer.current = window.setTimeout(() => {
+        holdTimer.current = 0;
+        held.current = session;
+        setFlip(session);
+      }, 1000);
+    },
+    onPointerUp: stopHold,
+    onPointerLeave: stopHold,
+    onPointerCancel: stopHold,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
 
   const docPrompt = () => (docFrame.current?.contentDocument?.getElementById("page-prompt") as HTMLTextAreaElement | null)?.value.trim() ?? "";
   const docAnswered = (text: string) => /^ {3}Answer: (?!No answer yet\.$)/m.test(text);
@@ -281,8 +304,8 @@ export default function Page() {
             ))}
           </div>
         )}
-        {key && sessions.length > 0 && (
-          <section className="stats sessions" aria-label="Claude and Codex sessions active in the last 7 days">
+        {key && sessions.length > 0 && !hideSessions && (
+          <section id="sessions-row" className="stats sessions" aria-label="Claude and Codex sessions active in the last 7 days">
             {sessions.map((s) => (
               <div key={s.id} className="stat" title={`${appOf(s.id)?.name ?? "Claude"} · ${new Date(s.lastActive).toLocaleString()}`}>{s.title}</div>
             ))}
@@ -297,6 +320,11 @@ export default function Page() {
               </button>
             ))}
           </nav>
+          {key && sessions.length > 0 && (
+            <button className="chip" aria-expanded={!hideSessions} aria-controls="sessions-row" onClick={toggleSessions}>
+              {hideSessions ? "Show sessions" : "Hide sessions"}
+            </button>
+          )}
         </div>
       {!key && (
         <p className="notice" role="alert">
@@ -311,18 +339,8 @@ export default function Page() {
               {cl.title} <em className={`tag${cl.id === "waiting" && by("waiting").length ? " human" : ""}`}>{by(cl.id).length}</em>
               {cl.id === "done" && doneN !== null && (
                 <span className="donecount" title="Tasks finished since the last reset, dismissed ones included">
-                  {doneN} done
-                  {key && (
-                    <button className="btn quiet" onClick={resetDone}>
-                      Reset
-                    </button>
-                  )}
+                  {key ? <HoldReset count={doneN} action={resetDone} /> : `${doneN} done`}
                 </span>
-              )}
-              {cl.id === "done" && key && by("done").length > 0 && (
-                <button className="btn quiet" onClick={dismissAll} disabled={busy}>
-                  {busy ? "Dismissing…" : "Dismiss all"}
-                </button>
               )}
             </h2>
             <div className="col">
@@ -350,13 +368,23 @@ export default function Page() {
                 const submit = () => ready && send(c.session, answerText(c.title ?? "", asking ? qs : [], mine));
                 const who = c.app?.title || c.session;
                 const si = info[c.session];
+                const canFlip = st === "working" && !!key && !!c.app?.id;
                 return (
-                  <article key={c.session} id={`card-${c.session}`} className={`card ${st}${open ? " open" : ""}${stuck ? " shake" : ""}`}>
+                  <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`}>
+                    {flip === c.session ? (
+                      <ProcView session={c.session} title={c.title || c.session} apiKey={key} onBack={unflip} />
+                    ) : (
                     <button
                       type="button"
-                      className="head"
+                      className={`head${canFlip ? " holdable" : ""}`}
+                      aria-haspopup="dialog"
                       aria-expanded={open}
-                      onClick={() => !selecting() && setExpanded((x) => ({ ...x, [c.session]: open ? null : version }))}
+                      title={canFlip ? "Hold for 1 second to see what this session is running" : undefined}
+                      {...(canFlip ? holdToFlip(c.session) : {})}
+                      onClick={() => {
+                        if (held.current === c.session) return void (held.current = "");
+                        if (!selecting()) setExpanded((x) => ({ ...x, [c.session]: open ? null : version }));
+                      }}
                     >
                       <span className="line">
                         <span className={`dot ${st}`} aria-hidden="true" />
@@ -380,12 +408,26 @@ export default function Page() {
                         <time dateTime={c.updated}>{ago(c.updated, now)}</time>
                       </span>
                     </button>
+                    )}
+                    {st === "done" && key && (
+                      <div className="row dismiss">
+                        {errors[c.session] && (
+                          <span className="err" role="alert">
+                            {errors[c.session]}
+                          </span>
+                        )}
+                        <button type="button" className="btn quiet" onClick={() => dismiss(c.session)} aria-label={`Dismiss ${c.title || c.session}`}>
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
                     {c.decision && st === "waiting" && (
                       <button type="button" className="btn quiet docbtn" onClick={() => openDoc(c)} aria-haspopup="dialog">
                         Open the decision page
                       </button>
                     )}
                     {open && (
+                      <CardModal title={st === "waiting" && c.needs ? c.needs : c.title || c.session} onClose={() => setExpanded((x) => ({ ...x, [c.session]: null }))}>
                       <CopyScope.Provider value={`${c.session}|${c.updated}`}><div className="body">
                         {c.about && <Blocks text={c.about} />}
                         {!!c.context?.length && <Context items={c.context} />}
@@ -435,18 +477,6 @@ export default function Page() {
                           <span>Session: {who}</span>
                           <span>{c.session}</span>
                         </p>
-                        {st === "done" && key && (
-                          <div className="row dismiss">
-                            {errors[c.session] && (
-                              <span className="err" role="alert">
-                                {errors[c.session]}
-                              </span>
-                            )}
-                            <button type="button" className="btn quiet" onClick={() => dismiss(c.session)} aria-label={`Dismiss ${c.session}`}>
-                              Dismiss
-                            </button>
-                          </div>
-                        )}
                         {(stuck || (c.status === "waiting" && !answered && !listening)) && (
                           <p className="stuck">
                             {stuck ? "The session hasn't read your answer." : "The session isn't listening for an answer yet."} It is not running <code>dashboard wait</code>, so it needs a nudge
@@ -518,6 +548,7 @@ export default function Page() {
                           </form>
                         )}
                       </div></CopyScope.Provider>
+                      </CardModal>
                     )}
                   </article>
                 );

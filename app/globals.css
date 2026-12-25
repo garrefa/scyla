@@ -80,7 +80,7 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .chip:hover { color: var(--oh-text); }
 .chip[aria-pressed="true"] { background-color: var(--oh-surface); color: var(--oh-text); }
 .notice { padding: var(--oh-space-14) var(--oh-space-16); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
-.board { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--oh-space-24); align-items: start; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--oh-space-24); align-items: start; }
 .board h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oh-space-12); min-height: 44px; margin-bottom: var(--oh-space-12); font: var(--oh-body); font-weight: 600; }
 .board h2 .btn { min-height: 32px; padding: 4px var(--oh-space-14); }
 .donecount { display: inline-flex; align-items: center; gap: var(--oh-space-12); margin-left: auto; font: var(--oh-caption); color: var(--oh-muted); }
@@ -92,12 +92,8 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .head:focus-visible { border-radius: var(--oh-radius-large); }
 .line { display: flex; align-items: flex-start; gap: var(--oh-space-12); }
 .line .icon { margin-top: 1px; color: var(--oh-muted); transition: transform .2s; }
-.open .line .icon { transform: rotate(180deg); }
 .title { flex: 1; min-width: 0; font: var(--oh-ui); overflow-wrap: anywhere; }
-.card:not(.open) .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.open .title { font: var(--oh-body-large); font-weight: 600; }
-.open .line :is(.icon, .dot) { margin-top: 6px; }
-.open .line .dot { margin-top: 11px; }
+.card .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .q { font: var(--oh-ui); font-weight: 400; color: var(--oh-muted); overflow-wrap: anywhere; }
 .dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: var(--oh-radius-pill); background: var(--oh-muted); }
 .dot.working { background: var(--oh-success); }
@@ -207,6 +203,27 @@ button.pick { cursor: pointer; }
 .modal.doc .row .btn { white-space: nowrap; }
 .modal.doc iframe { flex: 1; width: 100%; border: 0; }
 .card > .docbtn { margin: 0 14px 14px; }
+.card > .dismiss { justify-content: flex-end; margin: 0 14px 14px; }
+/* a card's body: a window that almost fills the page */
+.modal.card-modal { width: min(1100px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; overflow: auto; }
+.card-modal .modal-head { position: sticky; top: 0; z-index: 1; gap: var(--oh-space-14); background: var(--oh-bg); }
+.card-modal .modal-head h2 { font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
+.card-modal .body { padding: var(--oh-space-8) 0 0; }
+@media (max-width: 640px) { .modal.card-modal { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; } }
+/* the back of a working card: what its session runs now */
+.procs { display: grid; gap: var(--oh-space-12); padding: var(--oh-space-14); }
+.procs-head { display: flex; align-items: center; gap: var(--oh-space-12); }
+.procs-head .btn { min-height: 32px; padding: 4px var(--oh-space-14); }
+.proclist { display: grid; gap: var(--oh-space-8); padding: 0; list-style: none; }
+.proclist li { display: grid; gap: 2px; padding: var(--oh-space-8) var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-bg); }
+.proclist b { font: var(--oh-ui); font-weight: 600; overflow-wrap: anywhere; }
+/* hold-to-confirm (APP-GUIDE): the done count */
+.hold { position: relative; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold-fill { position: absolute; inset: 0; z-index: -1; transform-origin: left; transform: scaleX(0); background: color-mix(in srgb, var(--oh-text) 12%, transparent); transition: transform var(--oh-motion-fast) var(--oh-ease); }
+.hold[data-holding] .hold-fill { transform: scaleX(1); transition: transform var(--hold-time, 1500ms) linear; }
+.hold[aria-busy="true"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .hold-fill { display: none; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .modal::backdrop { background: rgb(9 13 20 / .5); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: var(--oh-space-8) 0; }
 .modal h2 { font: var(--oh-body); font-weight: 600; }
@@ -223,7 +240,7 @@ button.pick { cursor: pointer; }
   .card.shake { animation: shake 2s ease-in-out infinite; }
   .dot.working { animation: pulse 1.4s infinite; }
   .skeleton { animation: pulse 1.4s infinite; }
-  .open > .body, .fold[open] > .fold-body, .question[open] > .question-body { animation: oh-fade-in var(--oh-motion) var(--oh-ease); }
+  .fold[open] > .fold-body, .question[open] > .question-body { animation: oh-fade-in var(--oh-motion) var(--oh-ease); }
 }
 @media (prefers-reduced-motion: reduce) { :is(.line, .fold summary, .question > summary) .icon { transition: none; } }
 
@@ -244,7 +261,8 @@ button.pick { cursor: pointer; }
 }
 
 /* open cards: the header, options and question titles are buttons, but their text can still be selected and copied */
-.card.open :is(.head, .pick, summary) { user-select: text; -webkit-user-select: text; }
+.card-modal :is(.pick, summary) { user-select: text; -webkit-user-select: text; }
+.head.holdable { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 
 /* the Claude sessions row: one box per session, its title only */
 .stats.sessions { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); max-width: none; } /* fit: the boxes share the full width */

@@ -128,6 +128,7 @@ lib/
   release.ts            unreleased list; follow and start a release; job logs
   stuck.ts              stuck-work alerts
   sessioninfo.ts        each card's session: running or idle, sessions and subagents it started, its PRs
+  procs.ts              the processes a session runs now, with CPU, memory, disk and network
   steps.json            the 23 steps of the agentic flow, shared with the command
   flow.sql              the tables of data/flow.db, shared with the command
   flowdb.ts             opens data/flow.db
@@ -323,6 +324,7 @@ Every response has `Cache-Control: no-store`. "Key" means the `X-Dashboard-Key` 
 | `GET /api/done` | No | `count` and `since` |
 | `POST /api/done` | Yes | Resets the count |
 | `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown), `stuck` (reasons by session) and `info` (`{ working, sessions, agents, prs }` by card, for cards that name their session) |
+| `GET /api/procs/<card>` | Yes | `procs`: what the card's session runs now (see "Process view") |
 | `GET /api/release` | Yes | `repo`, `ref`, `run` and `jobs`. 502 when GitLab fails |
 | `POST /api/release` | Yes | Starts a release: 202. 409 when one is queued or running, 502 when GitLab fails |
 | `GET /api/costs` | Yes | This month's estimated bills for GitLab, CodeRabbit and AWS (section 12a) |
@@ -384,17 +386,21 @@ The filter applies to the columns and to Unreleased. Unreleased shows its list f
 
 ### Key
 
-`dashboard url` prints addresses ending in `#k=<key>`. The page saves the key in the browser's local storage and removes it from the address bar at once. The part after `#` is never sent to the server. Without a key the page shows a notice and is read-only: Send is disabled, and Release, Reset and Dismiss are hidden.
+`dashboard url` prints addresses ending in `#k=<key>`. The page saves the key in the browser's local storage and removes it from the address bar at once. The part after `#` is never sent to the server. Without a key the page shows a notice and is read-only: Send is disabled, and Release, the done-count reset, Dismiss and the process view are off.
 
 ### Columns
 
-Cards are sorted by `updated`, newest first. Empty columns say "No session is working." or "Nothing finished yet."; an empty Needs you column says nothing. Grey placeholders show while loading.
+The columns are Working, Needs you, then Done or ready. Cards are sorted by `updated`, newest first. Empty columns say "No session is working." or "Nothing finished yet."; an empty Needs you column says nothing. Grey placeholders show while loading.
 
 The **Done or ready** header also has:
 
-- **N done**: sessions with a `done` card saved since the last Reset, dismissed ones included. Each session counts once.
-- **Reset**: sets that count to zero, after a confirmation. Needs the key.
-- **Dismiss all**: dismisses every card shown in the column, after a confirmation. Needs the key.
+- **N done**: sessions with a `done` card saved since the last reset, dismissed ones included. Each session counts once. With the key it is a hold-to-confirm button (APP-GUIDE "Hold-to-confirm button", `HoldReset` in `app/cardparts.tsx`): held for 1.5 seconds, mouse, touch, Space or Enter, it fills from the left and then sets the count to zero. Letting go earlier cancels. A status line tells screen readers each step.
+
+### Process view
+
+With the key, holding a Working card whose session is known for 1 second turns it to its back (`ProcView` in `app/cardparts.tsx`, a fade, since the brand has no flip motion). The back lists what the session runs now, busiest first, with a total line: CPU, memory, disk read and written, network in and out. Disk and network are totals since each process started. It reads `GET /api/procs/<card>` (key needed) every 2 seconds; **Back** or Escape turns the card back, and the click that ends the hold doesn't open the card.
+
+`lib/procs.ts` finds the processes: the ones whose environment has `CLAUDE_CODE_HOST_SESSION_ID=<id>` (the Claude app sets it on the session's `claude` process; for Codex, `CODEX_THREAD_ID` in its shells), and everything they started. CPU and memory come from `ps`, memory as the physical footprint from `proc_pid_rusage` (a short `/usr/bin/python3` helper, `DASHBOARD_PYTHON` to change it) with `ps` RSS as the fallback, disk bytes from the same call, and network bytes from `nettop -n`. The environment holds tokens, so only that one variable is matched and none of it is returned; command lines lose anything that looks like a secret and stop at 300 characters. A background command whose shell has ended belongs to the system's first process, so it drops out of the list.
 
 ### A closed card
 
@@ -403,6 +409,7 @@ The whole head is one button. On an open card its text, the option buttons and t
 - a status dot, the title (at most two lines) and an arrow
 - for a waiting card, the question (`needs`) as the title, with the card's title under it
 - a line of small facts split by middle dots: issue, workspace, then any of **Answered** or **Answer received**, **Answer not picked up**, **Not listening**, `3 questions` or `2 of 3 answered`, **Unreleased**, stuck-work reasons, the session's state (**Running** with a play icon, or **Idle** with a pause icon), the counts `2 sessions`, `3 agents` and `1 PR` when above zero, and the age
+- in Done or ready, with the key, a **Dismiss** button under the head, open or closed
 
 **Unreleased** appears only in Done or ready, when a linked PR is merged but not released. A card whose answer isn't picked up gets a red outline and shakes every 2 seconds (no shake when the system asks for less motion).
 
@@ -410,7 +417,7 @@ Ages read `now`, `5 min ago`, `3 h ago` (up to 48 hours) or `4 d ago`.
 
 ### An open card
 
-A card opens inside its column. Several can be open at once. The page remembers which column a card was opened in, so a card that moves to another column closes.
+A click opens the card's body in a window that almost fills the page (`CardModal` in `app/cardparts.tsx`: a `<dialog>` up to 1100 px wide and the page height less 48 px, the full screen under 640 px), with the title and a close button in a header that stays at the top. Escape closes it. The page remembers which column a card was opened in, so a card that moves to another column closes.
 
 The body, from top to bottom. Each part shows only when it has content:
 
@@ -424,9 +431,8 @@ The body, from top to bottom. Each part shows only when it has content:
 8. Subsessions, with a status dot, name, status and note
 9. Links, then the issue, then **Open in Claude**
 10. The session's app title and its name
-11. Dismiss, in Done or ready, with the key
-12. A warning when the session isn't listening or hasn't read the answer, with a link to open it in Claude
-13. The answer form, on waiting cards
+11. A warning when the session isn't listening or hasn't read the answer, with a link to open it in Claude
+12. The answer form, on waiting cards
 
 Waiting cards not yet answered also have Dismiss beside the send button. After a confirm, it posts `NUDGE` from `lib/questions.ts` as the answer, which tells the session the owner already replied in their conversation in Claude or Codex.
 
@@ -617,7 +623,7 @@ The page follows the Odd Humans brand guide (`/Users/garrefa/workspaces/oh/oh-br
 
 | Width | Layout |
 |---|---|
-| 1024 px and up | Three columns, 1.6 : 1 : 1, with Needs you the widest |
+| 1024 px and up | Three columns, 1 : 1.6 : 1, with Needs you (the middle one) the widest |
 | Under 1024 px | One column, Needs you first |
 | Under 768 px | Tighter sides, full-width Send button, labels above values |
 
@@ -690,6 +696,7 @@ The build folder is shared with the live copy, so restart the live one after bui
 | `test/notices.test.mjs` (4) | Which cards notify, dismissing one or all, a dismissal ending when the card is rewritten, and old dismissals dropped |
 | `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
 | `test/releases.test.mjs` (4) | Each merge request state |
+| `test/procs.test.mjs` (3) | Secrets out of command lines, finding a session's processes, their numbers |
 | `test/sessioninfo.test.mjs` (1) | Running or idle, started sessions, subagents and PRs of Claude and Codex sessions |
 | `test/stuck.test.mjs` (4) | Merge request problems, idle sessions, last activity of a Claude session and a Codex thread |
 | `test/links.test.mjs` (2) | `PR#<number>` names; the app and link of a session id |
@@ -1347,7 +1354,7 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .chip:hover { color: var(--oh-text); }
 .chip[aria-pressed="true"] { background-color: var(--oh-surface); color: var(--oh-text); }
 .notice { padding: var(--oh-space-14) var(--oh-space-16); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
-.board { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--oh-space-24); align-items: start; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--oh-space-24); align-items: start; }
 .board h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oh-space-12); min-height: 44px; margin-bottom: var(--oh-space-12); font: var(--oh-body); font-weight: 600; }
 .board h2 .btn { min-height: 32px; padding: 4px var(--oh-space-14); }
 .donecount { display: inline-flex; align-items: center; gap: var(--oh-space-12); margin-left: auto; font: var(--oh-caption); color: var(--oh-muted); }
