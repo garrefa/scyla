@@ -22,6 +22,8 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .tag.human { border-color: var(--oh-human); color: var(--oh-human); }
 :is(.ok, .warn) { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--oh-success); }
 .warn { color: var(--oh-warning); }
+.idle { display: inline-flex; align-items: center; gap: 6px; }
+.idle .icon { width: 16px; height: 16px; }
 :is(.ok, .warn) .icon { width: 16px; height: 16px; }
 .err { color: var(--oh-danger); font: var(--oh-ui); }
 .empty { color: var(--oh-muted); }

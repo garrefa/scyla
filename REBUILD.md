@@ -127,6 +127,7 @@ lib/
   releases.ts           state of each linked PR
   release.ts            unreleased list; follow and start a release; job logs
   stuck.ts              stuck-work alerts
+  sessioninfo.ts        each card's session: running or idle, sessions and subagents it started, its PRs
   steps.json            the 23 steps of the agentic flow, shared with the command
   flow.sql              the tables of data/flow.db, shared with the command
   flowdb.ts             opens data/flow.db
@@ -321,7 +322,7 @@ Every response has `Cache-Control: no-store`. "Key" means the `X-Dashboard-Key` 
 | `POST /api/dismiss/<session>` | Yes | Moves the card to `dismissed/`. 404 unknown session, 409 for a waiting or working card |
 | `GET /api/done` | No | `count` and `since` |
 | `POST /api/done` | Yes | Resets the count |
-| `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown) and `stuck` (reasons by session) |
+| `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown), `stuck` (reasons by session) and `info` (`{ working, sessions, agents, prs }` by card, for cards that name their session) |
 | `GET /api/release` | Yes | `repo`, `ref`, `run` and `jobs`. 502 when GitLab fails |
 | `POST /api/release` | Yes | Starts a release: 202. 409 when one is queued or running, 502 when GitLab fails |
 | `GET /api/costs` | Yes | This month's estimated bills for GitLab, CodeRabbit and AWS (section 12a) |
@@ -401,7 +402,7 @@ The whole head is one button. On an open card its text, the option buttons and t
 
 - a status dot, the title (at most two lines) and an arrow
 - for a waiting card, the question (`needs`) as the title, with the card's title under it
-- a line of small facts split by middle dots: issue, workspace, then any of **Answered** or **Answer received**, **Answer not picked up**, **Not listening**, `3 questions` or `2 of 3 answered`, **Unreleased**, stuck-work reasons, and the age
+- a line of small facts split by middle dots: issue, workspace, then any of **Answered** or **Answer received**, **Answer not picked up**, **Not listening**, `3 questions` or `2 of 3 answered`, **Unreleased**, stuck-work reasons, the session's state (**Running** with a play icon, or **Idle** with a pause icon), the counts `2 sessions`, `3 agents` and `1 PR` when above zero, and the age
 
 **Unreleased** appears only in Done or ready, when a linked PR is merged but not released. A card whose answer isn't picked up gets a red outline and shakes every 2 seconds (no shake when the system asks for less motion).
 
@@ -592,6 +593,8 @@ Start: `POST projects/<project>/pipeline?ref=stage`, refused while the newest `r
 
 `/api/releases` also returns reasons that a card's work has stopped. They show in the card's line of facts with a warning icon.
 
+It also returns `info`, what each card's session is doing (`lib/sessioninfo.ts`). A Claude session is **Running** while its app record has `turnOpenAt` (the app sets it when a turn starts and drops it when the turn ends); a Codex thread is **Running** when it or a thread it spawned wrote in the last 2 minutes, since Codex records no open turn. `sessions` counts the app records whose `spawnedFrom.sessionId` is this session, archived ones included. `agents` counts the `subagents/agent-*.jsonl` logs of its transcript, or for Codex the threads it spawned. `prs` counts distinct merge requests: those whose branch the session pushed (from `flow.db`) and those the card links.
+
 | Reason | Rule |
 |---|---|
 | `PR#7 has a failed check` | The open merge request's head pipeline `failed` |
@@ -687,6 +690,7 @@ The build folder is shared with the live copy, so restart the live one after bui
 | `test/notices.test.mjs` (4) | Which cards notify, dismissing one or all, a dismissal ending when the card is rewritten, and old dismissals dropped |
 | `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
 | `test/releases.test.mjs` (4) | Each merge request state |
+| `test/sessioninfo.test.mjs` (1) | Running or idle, started sessions, subagents and PRs of Claude and Codex sessions |
 | `test/stuck.test.mjs` (4) | Merge request problems, idle sessions, last activity of a Claude session and a Codex thread |
 | `test/links.test.mjs` (2) | `PR#<number>` names; the app and link of a session id |
 | `test/blocks.test.mjs` (2) | Code fences, unclosed and empty fences, other blocks |

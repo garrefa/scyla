@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PrState } from "../lib/releases";
+import type { Info } from "../lib/sessioninfo";
 import { appOf, linkName } from "../lib/links";
 import { NUDGE, answerText, isSet, questionsOf, type Draft } from "../lib/questions";
 import { ago, isAnswered } from "../lib/notices";
@@ -42,6 +43,8 @@ function href(url: string): string | null {
   }
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export default function Page() {
   const { cards, loaded, live } = useFeed();
   const [target, setTarget] = useState(""); // the card a notification points at, until it's open and in view
@@ -53,6 +56,7 @@ export default function Page() {
   const [now, setNow] = useState(() => Date.now());
   const [prs, setPrs] = useState<Record<string, PrState>>({});
   const [alerts, setAlerts] = useState<Record<string, string[]>>({}); // why a card's work is stuck
+  const [info, setInfo] = useState<Record<string, Info>>({}); // what each card's session is doing
   const [doneN, setDoneN] = useState<number | null>(null); // finished since the last reset
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, string | null>>({}); // the column and version a card was opened in; a move or a rewrite closes it
@@ -110,6 +114,7 @@ export default function Page() {
           if (off) return;
           setPrs(p.states);
           setAlerts(p.stuck);
+          setInfo(p.info ?? {});
         }).catch(() => {});
     const t = setTimeout(load, 0);
     const i = setInterval(load, 60_000);
@@ -344,6 +349,7 @@ export default function Page() {
                 const ready = missing.length < mine.length;
                 const submit = () => ready && send(c.session, answerText(c.title ?? "", asking ? qs : [], mine));
                 const who = c.app?.title || c.session;
+                const si = info[c.session];
                 return (
                   <article key={c.session} id={`card-${c.session}`} className={`card ${st}${open ? " open" : ""}${stuck ? " shake" : ""}`}>
                     <button
@@ -367,6 +373,10 @@ export default function Page() {
                         {asking && qs.length > 1 && <span>{ready ? `${qs.length - missing.length} of ${qs.length} answered` : `${qs.length} questions`}</span>}
                         {unreleased && <span>Unreleased</span>}
                         {alerts[c.session]?.map((a) => <span key={a} className="warn"><Icon name="warning" />{a}</span>)}
+                        {si && (si.working ? <span className="ok"><Icon name="play" />Running</span> : <span className="idle"><Icon name="pause" />Idle</span>)}
+                        {!!si?.sessions && <span>{plural(si.sessions, "session")}</span>}
+                        {!!si?.agents && <span>{plural(si.agents, "agent")}</span>}
+                        {!!si?.prs && <span>{plural(si.prs, "PR")}</span>}
                         <time dateTime={c.updated}>{ago(c.updated, now)}</time>
                       </span>
                     </button>

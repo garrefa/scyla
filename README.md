@@ -232,6 +232,7 @@ dashboard url              # the page addresses with your key; open one once per
 - **Flow page:** `/flow` shows the merge queue, each issue's timeline, averages for a period and blocked tool calls. Its history is in `data/flow.db` (SQLite). Section 12b of [REBUILD.md](REBUILD.md) has its sources and rules.
 - **Issue link:** the issue tag on a card links to the card's own link for that issue, or else to the Linear issue (the workspace is set in `app/page.tsx`).
 - **Release tags and stuck alert** (need the `glab` CLI signed in; without it they show nothing): every GitLab merge request link on a card reads `PR#<number>` and shows `open`, `closed`, `unreleased` or `released`, and a card in Done or ready with a merged, unreleased merge request gets an "Unreleased" tag. Released means the merged commit is in the newest successful pipeline named `release` on the target branch; projects without one show no release tag. A card shows a warning when an open merge request it links has a failed pipeline or a merge conflict, or when it says `working` and its session has done nothing for more than 15 minutes. `/api/releases` returns both, with GitLab answers cached for 2 to 3 minutes.
+- **Session state on each card**: a card that names its session shows **Running** or **Idle**, and how many sessions and subagents it started and how many PRs are its own (pushed from it or linked on the card). Checked every minute.
 
 ### On the page
 
