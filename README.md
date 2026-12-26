@@ -1,4 +1,4 @@
-<img src="public/brand/lockup-scylla-purple-full.webp" alt="Scylla" width="480">
+<img src="public/brand/header.png" alt="Scylla" width="480">
 
 # Scylla
 
