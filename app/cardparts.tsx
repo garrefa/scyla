@@ -60,6 +60,16 @@ export function ProcView({ session, apiKey }: { session: string; apiKey: string 
   }, [session, apiKey]);
   const cpu = procs?.reduce((t, p) => t + p.cpu, 0) ?? 0;
   const mem = procs?.reduce((t, p) => t + p.mem, 0) ?? 0;
+  const totals = procs?.length
+    ? ([
+        ["CPU", `${cpu.toFixed(1)}%`],
+        ["Memory", bytes(mem)],
+        ["Disk read", bytes(sum(procs, "read"))],
+        ["Disk written", bytes(sum(procs, "written"))],
+        ["Network in", bytes(sum(procs, "netIn"))],
+        ["Network out", bytes(sum(procs, "netOut"))],
+      ] as const)
+    : [];
   return (
     <section className="procs" aria-label="Processes">
       <h3>{procs ? (procs.length ? `${procs.length} process${procs.length === 1 ? "" : "es"} running` : "Nothing running") : "Reading processes…"}</h3>
@@ -67,23 +77,27 @@ export function ProcView({ session, apiKey }: { session: string; apiKey: string 
       {!procs && !err && <div className="skeleton" aria-hidden="true" />}
       {!!procs?.length && (
         <>
-          <p className="meta" aria-label="Totals">
-            <span>CPU {cpu.toFixed(1)}%</span>
-            <span>{bytes(mem)}</span>
-            <span>Disk {bytes(sum(procs, "read"))} read, {bytes(sum(procs, "written"))} written</span>
-            <span>Network {bytes(sum(procs, "netIn"))} in, {bytes(sum(procs, "netOut"))} out</span>
-          </p>
-          <ul className="proclist">
+          <div className="stats" aria-label="Totals">
+            {totals.map(([label, value]) => (
+              <div key={label} className="stat">
+                <b>{value}</b>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+          <ul className="ptiles">
             {procs.slice(0, SHOWN).map((p) => (
-              <li key={p.pid} title={p.command}>
-                <b>{p.name || p.command.split(" ")[0]}</b>
-                <span className="meta">
-                  <span>CPU {p.cpu.toFixed(1)}%</span>
-                  <span>{bytes(p.mem)}</span>
-                  <span>Disk {bytes(p.read)} / {bytes(p.written)}</span>
-                  <span>Net {bytes(p.netIn)} / {bytes(p.netOut)}</span>
+              <li key={p.pid} className="ptile" title={p.command}>
+                <div className="ptile-head">
+                  <b>{p.name || p.command.split(" ")[0]}</b>
                   <span>pid {p.pid}</span>
-                </span>
+                </div>
+                <dl className="pfacts">
+                  <div><dt>CPU</dt><dd>{p.cpu.toFixed(1)}%</dd></div>
+                  <div><dt>Memory</dt><dd>{bytes(p.mem)}</dd></div>
+                  <div><dt>Disk read / written</dt><dd>{bytes(p.read)} / {bytes(p.written)}</dd></div>
+                  <div><dt>Network in / out</dt><dd>{bytes(p.netIn)} / {bytes(p.netOut)}</dd></div>
+                </dl>
               </li>
             ))}
           </ul>

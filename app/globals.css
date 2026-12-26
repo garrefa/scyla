@@ -240,17 +240,28 @@ button.pick { cursor: pointer; }
 .card-modal .body > :is(.procs, .blocks, .block, .subs, .foot) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
 .card-modal .body > .blocks > * { max-width: 68ch; }
 .card-modal .body > .fold { background: var(--oh-surface); }
-.card-modal .proclist li { background: var(--oh-bg); }
 .foot { display: grid; gap: var(--oh-space-8); }
 .foot .links { margin-block: -8px 0; }
 .foot:has(.links:empty) { gap: 0; }
 @media (max-width: 640px) { .modal.card-modal { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; } }
 /* an open working card: what its session runs now */
-.procs { display: grid; gap: var(--oh-space-8); }
+.procs { display: grid; gap: var(--oh-space-20); }
+/* totals and processes are tiles: canvas on the surface card */
+.procs .stat, .ptile { background-color: var(--oh-bg); }
+/* six totals in even rows: 6, 3 or 2 across */
+.procs .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1100px) { .procs .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .procs .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: var(--oh-space-8); padding: 0; list-style: none; }
+.ptile { display: grid; align-content: start; gap: var(--oh-space-12); padding: var(--oh-space-14); border-radius: var(--oh-radius-large); }
+.ptile-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--oh-space-12); }
+.ptile-head b { min-width: 0; font: var(--oh-ui); font-weight: 600; overflow-wrap: anywhere; }
+.ptile-head span { flex: none; font: var(--oh-caption); color: var(--oh-muted); font-variant-numeric: tabular-nums; }
+.pfacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oh-space-12); }
+.pfacts div { display: grid; gap: 2px; }
+.pfacts dt { font: var(--oh-caption); color: var(--oh-muted); }
+.pfacts dd { font: var(--oh-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .procs h3 { font: var(--oh-ui); font-weight: 600; }
-.proclist { display: grid; gap: var(--oh-space-8); padding: 0; list-style: none; }
-.proclist li { display: grid; gap: 2px; padding: var(--oh-space-8) var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
-.proclist b { font: var(--oh-ui); font-weight: 600; overflow-wrap: anywhere; }
 /* hold-to-confirm (APP-GUIDE): the done count */
 .hold { position: relative; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hold-fill { position: absolute; inset: 0; z-index: -1; transform-origin: left; transform: scaleX(0); background: color-mix(in srgb, var(--oh-text) 12%, transparent); transition: transform var(--oh-motion-fast) var(--oh-ease); }
