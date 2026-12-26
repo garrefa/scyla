@@ -50,7 +50,7 @@ The server runs the built app, so build again after every `git pull`.
 DASHBOARD_BIND=127.0.0.1 ./start.sh
 ```
 
-It prints `listening http://127.0.0.1:8792` and keeps running; leave it open in its own terminal (Ctrl+C stops it).
+It prints `listening http://127.0.0.1:8792/#k=...` and keeps running; leave it open in its own terminal (Ctrl+C stops it). Open that address in your browser: the part after `#k=` is your key, created in `data/.key` (only you can read it) on the first start.
 
 - `DASHBOARD_BIND` lists the addresses to listen on, comma-separated. `127.0.0.1` means this computer only. To open the page from your phone or another computer, add that network address too, for example `DASHBOARD_BIND=127.0.0.1,192.168.1.20`. The server refuses `0.0.0.0`.
 - `DASHBOARD_PORT` changes the port (default `8792`).
@@ -58,13 +58,13 @@ It prints `listening http://127.0.0.1:8792` and keeps running; leave it open in 
 
 ### 5. Open the page with your key
 
-In a second terminal, in the same folder:
+Open the address the server printed. To print it again later (for example when the server runs at login), run this in the same folder:
 
 ```sh
 DASHBOARD_BIND=127.0.0.1 ./dashboard url
 ```
 
-It prints one address per host, like `http://127.0.0.1:8792/#k=...`. Open it in your browser. The first run creates your key in `data/.key` (only you can read it).
+It prints one address per host, like `http://127.0.0.1:8792/#k=...`. To make a new key, delete `data/.key` and run it again; the old key stops working at once.
 
 The page keeps the key in the browser and removes it from the address bar, so you need the full address only once per browser and address. Use the same `DASHBOARD_BIND` and `DASHBOARD_PORT` as the server, so the addresses match.
 
@@ -236,7 +236,7 @@ dashboard url              # the page addresses with your key; open one once per
 - **Dismiss:** **Dismiss** in Done's header, held for 1.5 seconds, dismisses every card in the column (needs the key); cards in Done have no Dismiss of their own. It moves each card file to `data/dismissed/`; nothing is deleted, and the card comes back if its session runs `dashboard set` again. A waiting card you answered elsewhere has Dismiss beside Send answer: it tells the session to read your latest message in its conversation instead.
 - **Archived sessions:** when the server starts and every 10 minutes after, cards whose Claude session is archived move to `data/dismissed/` too, whatever their status, waiting included. Each move is in the server log. A card written outside the desktop app, or by a Codex thread, has no record to check, so it stays.
 - **Done count:** the counter beside Done is finished tasks since the last reset, dismissed ones included, kept in `data/done-since`; `POST /api/done` with the key resets it. **Dismiss** in the header, held for 1.5 seconds, dismisses every card in the column (key needed; hidden when the column is empty).
-- **Usage widgets:** with the key, the top row starts with four shared boxes: CPU, memory, disk and network, each a small graph with the 5 Claude or Codex sessions using the most of it, over the last 3 minutes. Click a session to open it in its app. macOS only.
+- **Usage widgets:** with the key, the top row starts with four shared boxes: CPU, memory, disk and network, each a small graph with the 5 Claude or Codex sessions using the most of it, over the last 3 minutes. Click a session to open its card, with all its processes; a session without a card opens in its app. macOS only.
 - **Header buttons:** every button in the header menu is a numbered folder in `menu/public/` (shared) or the gitignored `menu/personal/`; the number sets the order (see `menu/README.md`).
 - **Editable widget grid:** with the key, **Edit widgets** lets you reorder (buttons or drag), widen or narrow, remove and bring back the widgets in the top row. The layout is saved on the server, so every device shows the same row.
 - **Card window and process view:** a click opens a card in a window that almost fills the page. With the key, an open Working card also lists what its session runs now: each process with CPU, memory, disk and network, refreshed every 2 seconds. macOS only.

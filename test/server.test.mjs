@@ -43,15 +43,16 @@ before(async () => {
   cli("set", "s-1", "--title", "Pick one", "--status", "waiting", "--about", "Why it matters", "--needs", "A or B?",
     "--option", "A :: one PR", "--option", "B :: two PRs", "--recommend", "1", "--why", "Smaller", "--workspace", "oh-vekt0r");
   server = spawn(process.execPath, ["server.mjs"], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"] });
-  base = await new Promise((ok, fail) => {
+  let printed;
+  [base, printed] = await new Promise((ok, fail) => {
     server.stdout.on("data", (d) => {
-      const m = String(d).match(/listening (http:\/\/\S+)/);
-      if (m) ok(m[1]);
+      const m = String(d).match(/listening (http:\/\/\S+?)\/#k=(\S+)/);
+      if (m) ok([m[1], m[2]]);
     });
     server.on("exit", (c) => fail(new Error(`server exited ${c}`)));
   });
-  await fetch(base + "/api/cards"); // creates nothing; the key comes from the CLI below
   key = cli("url").match(/#k=(\S+)/)?.[1] ?? fs.readFileSync(path.join(data, ".key"), "utf8").trim();
+  assert.equal(printed, key, "the server prints its address with the owner's key");
 });
 after(() => {
   server?.kill();

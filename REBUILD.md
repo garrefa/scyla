@@ -878,6 +878,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import next from "next";
 import { dismissArchived } from "./lib/sessions.ts";
+import { key } from "./lib/store.ts";
 
 const binds = (process.env.DASHBOARD_BIND || "").split(",").map((s) => s.trim()).filter(Boolean);
 const port = Number(process.env.DASHBOARD_PORT ?? 8792);
@@ -895,7 +896,8 @@ for (const b of binds) {
     console.error(`cannot listen on ${b}:${port}: ${e.message}`);
     process.exit(1); // launchd restarts us; the address may not be up yet
   });
-  s.listen(port, b, () => console.log(`listening http://${b}:${s.address().port}`));
+  // With the key, so opening the printed address once signs the browser in (under launchd it goes to data/server.log).
+  s.listen(port, b, () => console.log(`listening http://${b.includes(":") ? `[${b}]` : b}:${s.address().port}/#k=${key()}`));
 }
 
 // The Flow page's history grows without anyone looking at it: Claude Code deletes its logs after about a month. A read of the page's data starts the update.
