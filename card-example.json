@@ -3,6 +3,7 @@
   "issue": "ABC-415",
   "workspace": "my-project",
   "status": "waiting",
+  "needs": "Three choices for the first intake screen",
   "about": "A Builder needs a screen to say how work reaches a workflow: by email, by a web address, or on a schedule. The engine already supports all three, but nobody can set them up from the product.\n\nYour answers decide what the first version of the screen does.",
   "stops": "Your answers approve the screen only. They don't approve a staging release.",
   "context": [

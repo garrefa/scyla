@@ -566,9 +566,12 @@ def cmd_selftest(_):
                 cmd_card(parse(["card", "s-1", str(f)]))
                 return cards()[0]
             c = card()
-            assert len(c["questions"]) == 3 and c["questions"][0]["recommend"] == 0 and c["needs"] == "3 questions for you"
+            assert len(c["questions"]) == 3 and c["questions"][0]["recommend"] == 0 and c["needs"] == "Three choices for the first intake screen"
             q = good["questions"][0]
-            assert card(questions=[q], about='"a" `b` $C \x1b[1md')["needs"] == q["question"]
+            one = {k: v for k, v in good.items() if k != "needs"}
+            f.write_text(json.dumps({**one, "questions": [q], "about": '"a" `b` $C \x1b[1md'}))
+            cmd_card(parse(["card", "s-1", str(f)]))
+            assert cards()[0]["needs"] == q["question"]
             assert cards()[0]["about"] == '"a" `b` $C d'
             assert card(status="working", questions=[])["status"] == "working"
             for change, why in ((dict(questions=[]), "at least one question"), (dict(titel="x"), "titel"), (dict(title=" "), "title"),
@@ -593,7 +596,9 @@ def cmd_selftest(_):
             dec = argparse.Namespace(**{**vars(ns), "decision": str(page), "option": [], "recommend": 0, "why": ""})
             cmd_set(dec)
             assert cards()[0]["decision"] == "proj/q-1/index.html" and cards()[0]["options"] == []
-            assert card(questions=[], decision=str(page))["needs"] == "Answer the decision page"
+            f.write_text(json.dumps({k: v for k, v in {**good, "questions": [], "decision": str(page)}.items() if k != "needs"}))
+            cmd_card(parse(["card", "s-1", str(f)]))
+            assert cards()[0]["needs"] == "Answer the decision page"
             for bad in (str(other), str(Path(d) / "c.json"), "https://h/p.html", str(DOCS / "proj" / "nope.html")):
                 try:
                     cmd_set(argparse.Namespace(**{**vars(dec), "decision": bad}))

@@ -225,38 +225,48 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   </div>
 );
 
-function OptionCard({ o, recommended, chosen, onPick }: { o: Option; recommended: boolean; chosen: boolean; onPick: () => void }) {
+function OptionCard({ o, recommended, why, chosen, onPick }: { o: Option; recommended: boolean; why?: string; chosen: boolean; onPick: () => void }) {
   const name = (
     <>
       <Icon name={chosen ? "chosen" : "circle"} />
       <span>
-        <Rich text={o.answer} /> {recommended && <em className="tag">Recommended</em>} {chosen && <em className="tag human">Your choice</em>}
+        <Rich text={o.answer} /> {recommended && <em className="tag human">Recommended</em>} {chosen && <em className="tag human">Your choice</em>}
       </span>
     </>
   );
+  const facts = !!(o.work || o.impact || o.aws_cost || o.pros?.length || o.cons?.length);
   return (
-    <li className={`option${chosen ? " chosen" : ""}`}>
+    <li className={`option${recommended ? " recommended" : ""}${chosen ? " chosen" : ""}`}>
       <button type="button" className="pick" aria-pressed={chosen} onClick={() => !selecting() && onPick()}>
         {name}
       </button>
       {o.means && <Blocks text={o.means} />}
-      {(o.work || o.impact || o.aws_cost) && (
-        <dl className="facts">
-          {o.work && <Fact name="Work"><Rich text={o.work} /></Fact>}
-          {o.impact && <Fact name="Impact on what is built"><Rich text={o.impact} /></Fact>}
-          {o.aws_cost && (
-            <Fact name="AWS cost">
-              <strong>{o.aws_cost.monthly} a month</strong>
-              {o.aws_cost.one_off && <> · {o.aws_cost.one_off} one-off</>}
-            </Fact>
-          )}
-        </dl>
+      {recommended && why && (
+        <div className="quote">
+          <Blocks text={why} />
+        </div>
       )}
-      {(!!o.pros?.length || !!o.cons?.length) && (
-        <dl className="facts sides">
-          {!!o.pros?.length && <Fact name="Pros"><List items={o.pros} /></Fact>}
-          {!!o.cons?.length && <Fact name="Cons"><List items={o.cons} /></Fact>}
-        </dl>
+      {facts && (
+        <Fold title="Work, impact, cost, pros and cons">
+          {(o.work || o.impact || o.aws_cost) && (
+            <dl className="facts">
+              {o.work && <Fact name="Work"><Rich text={o.work} /></Fact>}
+              {o.impact && <Fact name="Impact on what is built"><Rich text={o.impact} /></Fact>}
+              {o.aws_cost && (
+                <Fact name="AWS cost">
+                  <strong>{o.aws_cost.monthly} a month</strong>
+                  {o.aws_cost.one_off && <> · {o.aws_cost.one_off} one-off</>}
+                </Fact>
+              )}
+            </dl>
+          )}
+          {(!!o.pros?.length || !!o.cons?.length) && (
+            <dl className="facts sides">
+              {!!o.pros?.length && <Fact name="Pros"><List items={o.pros} /></Fact>}
+              {!!o.cons?.length && <Fact name="Cons"><List items={o.cons} /></Fact>}
+            </dl>
+          )}
+        </Fold>
       )}
       {(o.use_when || o.not_when || o.example) && (
         <Fold title="Examples and use cases">
@@ -284,7 +294,9 @@ function OptionCard({ o, recommended, chosen, onPick }: { o: Option; recommended
 
 /** A question with its recommendation and options. */
 function QuestionBody({ q, draft, id, onChange }: { q: Question; draft?: Draft; id: string; onChange: (d: Draft) => void }) {
-  const rec = typeof q.recommend === "number" ? q.options[q.recommend] : undefined;
+  const rec = typeof q.recommend === "number" ? q.recommend : -1;
+  // recommended option first; the others keep their stored order
+  const ordered = q.options.map((o, i) => ({ o, i })).sort((a, b) => (a.i === rec ? -1 : b.i === rec ? 1 : a.i - b.i));
   return (
     <>
       {q.about && <Blocks text={q.about} />}
@@ -297,24 +309,15 @@ function QuestionBody({ q, draft, id, onChange }: { q: Question; draft?: Draft; 
           </dl>
         </Fold>
       )}
-      {rec && q.why && (
-        <section className="block">
-          <h4 className="label">
-            Recommended: <Rich text={rec.answer} />
-          </h4>
-          <div className="quote">
-            <Blocks text={q.why} />
-          </div>
-        </section>
-      )}
       <ul className="options">
-        {q.options.map((o, i) => {
+        {ordered.map(({ o, i }) => {
           const chosen = draft?.pick === o.answer;
           return (
             <OptionCard
               key={i}
               o={o}
-              recommended={i === q.recommend}
+              recommended={i === rec}
+              why={i === rec ? q.why : undefined}
               chosen={chosen}
               onPick={() => onChange({ ...draft, pick: chosen ? undefined : o.answer })}
             />

@@ -14,8 +14,9 @@ The command is `dashboard` in this skill's folder (`~/.claude/skills/sc-dashboar
 1. **Pick the session name** once: lower-case letters, digits and hyphens, at most 40, usually the issue code and a word (`abc-616-apply`). Every later call uses the same name, and this session writes only its own card.
 2. **Write the card.**
    - Working or done: `dashboard set <name> --title "ABC-123: ..." --status working|done --issue ABC-123`, plus `--link "Label=https://..."` for each PR or page.
-   - Waiting on the owner, one question: `set` with `--status waiting --about --needs`, two or more `--option "ANSWER :: WHAT IT MEANS"`, `--recommend N` and `--why`, and per option `--work`, `--impact`, `--aws-cost`, `--pro`, `--con`, `--use-when`.
-   - Waiting, two or more questions or a long explanation: write the card as JSON and run `dashboard card <name> FILE`.
+   - Waiting on the owner, one question: `set` with `--status waiting --about --needs`, two or more `--option "ANSWER :: WHAT IT MEANS"`, `--recommend N` and `--why`, and per option `--work`, `--impact`, `--aws-cost`, `--pro`, `--con`, `--use-when`. `--needs` is that one question. `--about` is the situation.
+   - Waiting, two or more questions: write the card as JSON and run `dashboard card <name> FILE`. Set `needs` to a short summary of what the owner must decide.
+   - A long explanation, or more than one short card question: put a decision page on the card with `--decision PAGE` (or `"decision"` in the JSON), as `sc-decision-html` says. Keep the card short: `about`, `needs`, and `stops`. The page holds the context and the questions.
    - Commands the owner must run: `--command` once per command, in order, starting with `cd` into the right worktree. Each gets its own copy button.
    - Done when the command prints `card saved: <name> (...)`. A refusal names the missing or bad field; fix that field and run it again.
 3. **Listen**, for a waiting card only: run `dashboard wait <name>` as a background command in the same turn. Codex has no background commands: run it in the foreground and keep reading it until it exits. Done when the page shows the card as listening (it says "Not listening" otherwise). When it exits, its output is the owner's answer; if it says the owner already replied outside the dashboard, read the owner's latest message in this conversation and take that as the answer: act on it, then `set` the card to `working`, or rewrite it as waiting for the next thing.
@@ -39,6 +40,9 @@ The Flow page shows how long each step of an issue takes and how often it runs. 
 
 - The title starts with the issue code (`ABC-461: ...`) when the work has one; use the closest parent issue when the work has none.
 - The card explains itself. The owner decides from the card alone: the situation in plain words, every term explained, people named by role (Viewer, Operator, Reviewer, Builder, Manager).
+- Write the card so the owner can read it in this order: the situation (`about`), what the answers do not approve (`stops`), the question, the recommended option first with the reason, the other options, then context and background.
+- Put the recommended option first in the list. The card still shows it first when it is not.
+- One question on the card: `needs` is that question. Several questions: `needs` is a real summary of the ask. Long context belongs on a decision page, not above the questions on the card.
 - **Write only in Simplified Technical English (ASD-STE100).** This applies to all text on the card: `title`, `about`, `needs`, `stops`, `context`, questions, `words`, options, `why`, `background`, link labels and subsession notes. It applies to waiting, working and done cards. Use only approved words, and give each word one meaning. Keep sentences short: 20 words maximum in an instruction, 25 words maximum in a description. Put one instruction in each sentence. Use the active voice, and use the imperative for instructions. Do not leave out articles ("the", "a"). Keep technical names (products, commands, files, fields) as they are. Keep `code`, commands, URLs, issue codes and product names as they are. When the card opens a decision page, still write the card's own `title`, `about` and `needs` in STE; the page skill covers the page text.
 - Every option gives the work (agent hours, files touched), the impact on what is built, the AWS cost per month and one-off (0 when none), pros, cons and when it helps; one option is recommended, with the reason.
 - `set` replaces the whole card, so send every field each time.
@@ -51,6 +55,7 @@ The Flow page shows how long each step of an issue takes and how often it runs. 
 - [ ] The title starts with the issue code when the work has one.
 - [ ] Card text is Simplified Technical English (ASD-STE100): approved words, one meaning each, descriptions at most 25 words, instructions at most 20 words, one instruction per sentence, articles kept, every term explained. This includes working and done cards, and `title`, `about` and `needs` when the card opens a decision page.
 - [ ] The card explains itself: situation first, people named by role.
-- [ ] A waiting card gives each option's work, impact, AWS cost, pros, cons and when it helps, and one recommendation with its reason.
+- [ ] A waiting card reads as situation, where this stops, the question, the recommended option first, then the other options, then context and background.
+- [ ] A waiting card gives each option's work, impact, AWS cost, pros, cons and when it helps, and one recommendation with its reason. A decision-page card stays short and points at the page.
 - [ ] `set` sent every field. No secrets on the card.
 - [ ] A waiting card started `dashboard wait` in the same turn.
