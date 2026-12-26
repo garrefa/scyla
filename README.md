@@ -1,7 +1,5 @@
 <img src="public/brand/header.png" alt="Scylla" width="480">
 
-# Scylla
-
 Scylla is a live dashboard for your Claude Code and Codex sessions. See what every session is doing, answer the ones that need you, and watch what they use, on one page you can open from your computer or phone.
 
 - **Answer from the page.** Each session keeps a card with its status. When it needs you (a decision, an approval, a command only you can run), the card shows the question and its options. Your answer goes straight back to the waiting session.

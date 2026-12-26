@@ -91,6 +91,7 @@ A grill round is a decision page whose questions come from a relentless intervie
 
 **Write for a reader who hasn't read the sources.** The user decides from this page alone, without opening a record, a spec, a report or the code.
 
+- **Write only in Simplified Technical English (ASD-STE100).** This applies to all text on the page: titles, cards, options, `why`, `value`, captions and `words`. Use only approved words, and give each word one meaning. Keep sentences short: 20 words maximum in an instruction, 25 words maximum in a description. Put one instruction in each sentence. Use the active voice, and use the imperative for instructions. Do not leave out articles ("the", "a"). Keep technical names (products, commands, files, fields) as they are.
 - **Start with the situation.** In one or two sentences a newcomer can follow, say what the thing is and what problem it solves. Then name the choice.
 - **Explain every term.** On each card, explain every project word, acronym, issue code, product name or unusual number the first time it appears, even if another card explained it. "The gateway (our own service that every model call goes through)", not "the gateway". List these in `words`.
 - **Use one example for every option,** with the same people and numbers. Tell it step by step ("The Operator starts a run…"). Name people by their role (Viewer, Operator, Reviewer, Builder, Manager), never by a person's name. Two people with the same role are Manager A and Manager B, and so on.
