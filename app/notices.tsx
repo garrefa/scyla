@@ -15,7 +15,7 @@ export const useFeed = () => useContext(FeedContext);
 
 /** Every page; the Flow page has the notifications on its right. Page and panel read one stream: on plain http a browser allows six connections in all. */
 export function Shell({ children }: { children: ReactNode }) {
-  const flow = usePathname() === "/flow"; // the Cards page has its Needs you column
+  const flow = usePathname() === "/metrics"; // the Cards page has its Needs you column
   const [feed, setFeed] = useState<Feed>({ cards: [], loaded: false, live: "connecting" });
   useEffect(() => {
     const es = new EventSource("/api/events");

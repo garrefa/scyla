@@ -637,7 +637,7 @@ export default function Flow() {
       </header>
       <main className="page flowpage">
         <h1>Where every issue stands</h1>
-        <div className="tabs" role="tablist" aria-label="Flow" ref={tabs}>
+        <div className="tabs" role="tablist" aria-label="Metrics" ref={tabs}>
           {TABS.map(([id, name], i) => (
             <button
               key={id} type="button" role="tab" id={`t-${id}`} aria-controls="panel" aria-selected={tab === id} tabIndex={tab === id || (!tab && !i) ? 0 : -1}

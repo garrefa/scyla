@@ -572,12 +572,12 @@ Start: `POST projects/<project>/pipeline?ref=stage`, refused while the newest `r
 
 ## 12b. The Flow page
 
-`/flow` shows where every issue stands in the agentic flow, how long each step takes and how often it runs. It has four tabs:
+`/metrics` (the Metrics page, called Flow in the code) shows where every issue stands in the agentic flow, how long each step takes and how often it runs. It has four tabs:
 
 | Tab | Shows |
 |---|---|
 | Merge queue | Open pull requests into `stage` in merge order, merge groups with their parts, what blocks each one, the wait so far, links to its session, the parked ones in a list below, and what merged in the last 30 days, sorted by any column. The page only shows the order: the orchestrator sets it, and the priorities, with `dashboard queue` |
-| Issues | Each issue's current step, start to ready, ready to merged, rebases, fix rounds and CI. An issue opens its timeline, pull requests with every CI run, sessions and blocked calls. Each issue has its own address, `/flow#issues/ODD-1`, and its code links there from this list and the merge queue |
+| Issues | Each issue's current step, start to ready, ready to merged, rebases, fix rounds and CI. An issue opens its timeline, pull requests with every CI run, sessions and blocked calls. Each issue has its own address, `/metrics#issues/ODD-1`, and its code links there from this list and the merge queue |
 | Averages | For a period and a task size: merged issues, a graph of one step, and each step's average, median, runs per issue and change against the period before |
 | Blocked calls | Tool calls stopped by auto mode, a hook, the safety check or the owner |
 

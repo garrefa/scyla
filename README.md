@@ -3,7 +3,7 @@
 Scylla is a live dashboard for your Claude Code and Codex sessions. See what every session is doing, answer the ones that need you, and watch what they use, on one page you can open from your computer or phone.
 
 - **Answer from the page.** Each session keeps a card with its status. When it needs you (a decision, an approval, a command only you can run), the card shows the question and its options. Your answer goes straight back to the waiting session.
-- **Live metrics.** Graphs show CPU, memory, disk and network, with the sessions using the most of each. Cards show whether a session is running or idle, and its agents and pull requests. The Flow page adds the merge queue and how long each issue's steps take.
+- **Live metrics.** Graphs show CPU, memory, disk and network, with the sessions using the most of each. Cards show whether a session is running or idle, and its agents and pull requests. The Metrics page adds the merge queue and how long each issue's steps take.
 - **Your own widgets and buttons.** Reorder, resize or remove the widgets on the page. Add your own [widgets](widgets/README.md) and [header buttons](menu/README.md) as small React components: share them in git, or keep them in a personal folder that git ignores.
 - **Claude Code and Codex.** Sessions from both use the same board, the same command and the same skill.
 
@@ -209,7 +209,7 @@ dashboard set abc-412-build --title "ABC-412: Drop the unused columns" --status 
 dashboard card abc-415-screen card.json
 dashboard set <session> --title "..." --status working|done [--link "Label=url"]... [--sub "name:status:note"]...
 dashboard wait <session>   # run in the background; exits with your answer
-dashboard step ABC-412 code start   # the Flow page: one step of the agentic flow; end it with done, failed or skipped
+dashboard step ABC-412 code start   # the Metrics page: one step of the agentic flow; end it with done, failed or skipped
 dashboard queue 172 164    # the merge order, first to merge first
 dashboard queue --priority 172=parked   # out of the queue, in the list below it; 172=normal puts it back
 dashboard list             # every card
@@ -240,8 +240,8 @@ dashboard url              # the page addresses with your key; open one once per
 - **Header buttons:** every button in the header menu is a numbered folder in `menu/public/` (shared) or the gitignored `menu/personal/`; the number sets the order (see `menu/README.md`).
 - **Editable widget grid:** with the key, **Edit widgets** lets you reorder (buttons or drag), widen or narrow, remove and bring back the widgets in the top row. The layout is saved on the server, so every device shows the same row.
 - **Card window and process view:** a click opens a card in a window that almost fills the page. With the key, an open Working card also lists what its session runs now: each process with CPU, memory, disk and network, refreshed every 2 seconds. macOS only.
-- **Notifications:** a panel on the right of the Flow page lists each card that needs you, newest first. Collapsed, it is a bell with the count in the top bar.
-- **Flow page:** `/flow` shows the merge queue, each issue's timeline, averages for a period and blocked tool calls. Its history is in `data/flow.db` (SQLite). Section 12b of [REBUILD.md](REBUILD.md) has its sources and rules.
+- **Notifications:** a panel on the right of the Metrics page lists each card that needs you, newest first. Collapsed, it is a bell with the count in the top bar.
+- **Metrics page:** `/metrics` shows the merge queue, each issue's timeline, averages for a period and blocked tool calls. Its history is in `data/flow.db` (SQLite). Section 12b of [REBUILD.md](REBUILD.md) has its sources and rules.
 - **Issue link:** the issue tag on a card links to the card's own link for that issue, or else to the Linear issue (the workspace is set in `app/page.tsx`).
 - **Release tags and stuck alert** (need the `glab` CLI signed in; without it they show nothing): every GitLab merge request link on a card reads `PR#<number>` and shows `open`, `closed`, `unreleased` or `released`, and a card in Done with a merged, unreleased merge request gets an "Unreleased" tag. Released means the merged commit is in the newest successful pipeline named `release` on the target branch; projects without one show no release tag. A card shows a warning when an open merge request it links has a failed pipeline or a merge conflict, or when it says `working` and its session has done nothing for more than 15 minutes. `/api/releases` returns both, with GitLab answers cached for 2 to 3 minutes.
 - **Session state on each card**: a card that names its session shows a pulsing green dot while it or anything it started works and a static blue one when all are idle, how many of the sessions and subagents it started are still active, and its PRs as open of total, such as `2/5 PRs` (pushed from it or linked on the card; drafts count as open, an unknown state doesn't). Checked every minute.

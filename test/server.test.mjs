@@ -198,6 +198,6 @@ test("flow: a recorded step and GitLab's merge request meet on the issue, and on
   assert.equal((await get("view=averages&size=huge&from=2026-12-01&to=2026-12-23"))[0], 404);
   assert.equal((await get("view=averages&size=simple&from=2026-12-01&to=2027-01-23"))[1].stats.length, 23);
   assert.deepEqual((await get("view=blocked&from=2026-12-01&to=2026-12-23"))[1].rows, []);
-  const page = await fetch(base + "/flow");
+  const page = await fetch(base + "/metrics");
   assert.match(await page.text(), /Where every issue stands/);
 });

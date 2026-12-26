@@ -41,7 +41,7 @@ const SHOWN = 12;
 export function ProcView({ session, apiKey }: { session: string; apiKey: string }) {
   const [procs, setProcs] = useState<Proc[] | null>(null);
   const [err, setErr] = useState("");
-  const [order, setOrder] = useState<SortKey | null>(null);
+  const [order, setOrder] = useState<SortKey>("cpu");
   useEffect(() => {
     let off = false;
     const load = () =>
@@ -79,11 +79,11 @@ export function ProcView({ session, apiKey }: { session: string; apiKey: string 
       {!procs && !err && <div className="skeleton" aria-hidden="true" />}
       {!!procs?.length && (
         <>
-          <div className="stats" aria-label="Totals. Select one to sort the processes by it, low to high">
+          <div className="stats" aria-label="Totals. Select one to sort the processes by it, highest first">
             {totals.map(([key, label, value]) => (
-              <button key={key} type="button" className="stat" aria-pressed={order === key} title={order === key ? "Back to the normal order" : `Sort by ${label.toLowerCase()}, low to high`} onClick={() => setOrder(order === key ? null : key)}>
+              <button key={key} type="button" className="stat" aria-pressed={order === key} title={`Sort by ${label.toLowerCase()}, highest first`} onClick={() => setOrder(key)}>
                 <b>{value}</b>
-                <span>{label}{order === key && <Icon name="up" />}</span>
+                <span>{label}{order === key && <Icon name="down" />}</span>
               </button>
             ))}
           </div>
