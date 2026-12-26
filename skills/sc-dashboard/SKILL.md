@@ -39,8 +39,18 @@ The Flow page shows how long each step of an issue takes and how often it runs. 
 
 - The title starts with the issue code (`ABC-461: ...`) when the work has one; use the closest parent issue when the work has none.
 - The card explains itself. The owner decides from the card alone: the situation in plain words, every term explained, people named by role (Viewer, Operator, Reviewer, Builder, Manager).
+- **Write only in Simplified Technical English (ASD-STE100).** This applies to all text on the card: `title`, `about`, `needs`, `stops`, `context`, questions, `words`, options, `why`, `background`, link labels and subsession notes. It applies to waiting, working and done cards. Use only approved words, and give each word one meaning. Keep sentences short: 20 words maximum in an instruction, 25 words maximum in a description. Put one instruction in each sentence. Use the active voice, and use the imperative for instructions. Do not leave out articles ("the", "a"). Keep technical names (products, commands, files, fields) as they are. Keep `code`, commands, URLs, issue codes and product names as they are. When the card opens a decision page, still write the card's own `title`, `about` and `needs` in STE; the page skill covers the page text.
 - Every option gives the work (agent hours, files touched), the impact on what is built, the AWS cost per month and one-off (0 when none), pros, cons and when it helps; one option is recommended, with the reason.
 - `set` replaces the whole card, so send every field each time.
 - Text holds `code`, **bold**, [links](https://...), `- ` lists, `> ` quotes, tables and ``` fences (shown as code with a copy button).
 - Text with quotes, `$` or backticks goes through `set --stdin` (one flag per line, nothing expanded), or through a JSON file.
 - No secrets on a card: no keys, tokens or passwords.
+
+## Checklist
+
+- [ ] The title starts with the issue code when the work has one.
+- [ ] Card text is Simplified Technical English (ASD-STE100): approved words, one meaning each, descriptions at most 25 words, instructions at most 20 words, one instruction per sentence, articles kept, every term explained. This includes working and done cards, and `title`, `about` and `needs` when the card opens a decision page.
+- [ ] The card explains itself: situation first, people named by role.
+- [ ] A waiting card gives each option's work, impact, AWS cost, pros, cons and when it helps, and one recommendation with its reason.
+- [ ] `set` sent every field. No secrets on the card.
+- [ ] A waiting card started `dashboard wait` in the same turn.
