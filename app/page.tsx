@@ -47,6 +47,16 @@ function href(url: string): string | null {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// CLI fills these when the session leaves needs empty
+const genericNeeds = (needs?: string) => !needs || /^\d+ questions for you$/.test(needs) || needs === "Answer the decision page";
+
+// one question: the question. several, or a decision page: a real summary, else the work title
+function windowTitle(c: Card, waiting: boolean, questionCount: number): string {
+  if (!waiting) return c.title || c.session;
+  if (questionCount > 1 || c.decision) return genericNeeds(c.needs) ? c.title || c.needs || c.session : c.needs!;
+  return c.needs || c.title || c.session;
+}
+
 export default function Page() {
   const { cards: feed, loaded, live } = useFeed();
   const [target, setTarget] = useState(""); // the card a notification points at, until it's open and in view
@@ -322,6 +332,8 @@ export default function Page() {
                 const si = info[c.session];
                 const idle = st === "working" && !!si && !si.working; // a static blue dot; working, subagents included, keeps the pulsing green one
                 const showProcs = st === "working" && !!key && !!c.app?.id;
+                const heading = windowTitle(c, st === "waiting", qs.length);
+                const more = st === "waiting";
                 return (
                   <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`} data-motion="fade">
                     <button
@@ -361,61 +373,130 @@ export default function Page() {
                       </button>
                     )}
                     {open && (
-                      <CardModal title={st === "waiting" && c.needs ? c.needs : c.title || c.session} onClose={() => setExpanded((x) => ({ ...x, [c.session]: null }))}>
+                      <CardModal title={heading} onClose={() => setExpanded((x) => ({ ...x, [c.session]: null }))}>
                       <CopyScope.Provider value={`${c.session}|${c.updated}`}><div className="body">
                         {showProcs && <ProcView session={c.session} apiKey={key} />}
-                        {c.about && <Blocks text={c.about} />}
-                        {!!c.context?.length && <Context items={c.context} />}
-                        {c.needs && c.status !== "waiting" && (
-                          <div className="blocks">
-                            <p>
-                              <Rich text={c.needs} />
+                        {st === "waiting" ? (
+                          <>
+                            {c.about && (
+                              <section className="section">
+                                <h3>Situation</h3>
+                                <Blocks text={c.about} />
+                              </section>
+                            )}
+                            {c.stops && (
+                              <section className="section">
+                                <h3>Where this stops</h3>
+                                <Blocks text={c.stops} />
+                              </section>
+                            )}
+                            {c.decision && (
+                              <button type="button" className="btn quiet" onClick={() => openDoc(c)} aria-haspopup="dialog">
+                                Open the decision page
+                              </button>
+                            )}
+                            {asking && (
+                              <Questions
+                                questions={qs}
+                                drafts={mine}
+                                id={`answer-${c.session}`}
+                                onChange={(i, d) => saveDrafts((all) => ({ ...all, [keys[i]]: d }))}
+                              />
+                            )}
+                            {!!c.commands?.length && <Commands commands={c.commands} />}
+                          </>
+                        ) : (
+                          <>
+                            {c.about && <Blocks text={c.about} />}
+                            {!!c.context?.length && <Context items={c.context} />}
+                            {c.needs && (
+                              <div className="blocks">
+                                <p>
+                                  <Rich text={c.needs} />
+                                </p>
+                              </div>
+                            )}
+                            {!!c.commands?.length && <Commands commands={c.commands} />}
+                            {c.background && <Background b={c.background} />}
+                          </>
+                        )}
+                        {st === "waiting" && more && (
+                          <section className="section more">
+                            <h3>More</h3>
+                            {!!c.context?.length && <Context items={c.context} />}
+                            {c.background && <Background b={c.background} />}
+                            {!!c.subsessions?.length && (
+                              <ul className="subs">
+                                {c.subsessions.map((s, i) => (
+                                  <li key={i}>
+                                    <span className={`dot ${s.status === "working" ? "working" : s.status === "waiting" ? "waiting" : "done"}`} aria-hidden="true" />
+                                    <span>
+                                      <b>{s.name}</b> · {s.status}
+                                      {s.note && <> · {s.note}</>}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            <div className="foot">
+                              <div className="links">
+                                {links.map((l, i) => (
+                                  <a key={i} href={l.href!} target="_blank" rel="noopener noreferrer">
+                                    {linkName(l)}
+                                    {l.pr && l.pr !== "unknown" && <em className="tag">{l.pr}</em>}
+                                  </a>
+                                ))}
+                                {issue && (
+                                  <a href={issue} target="_blank" rel="noopener noreferrer">
+                                    {c.issue}
+                                  </a>
+                                )}
+                                {appLink && <a href={appLink}>Open in {appName}</a>}
+                              </div>
+                              <p className="meta">
+                                <span>Session: {who}</span>
+                                <span>{c.session}</span>
+                              </p>
+                            </div>
+                          </section>
+                        )}
+                        {st !== "waiting" && (
+                          <>
+                            {!!c.subsessions?.length && (
+                              <ul className="subs">
+                                {c.subsessions.map((s, i) => (
+                                  <li key={i}>
+                                    <span className={`dot ${s.status === "working" ? "working" : s.status === "waiting" ? "waiting" : "done"}`} aria-hidden="true" />
+                                    <span>
+                                      <b>{s.name}</b> · {s.status}
+                                      {s.note && <> · {s.note}</>}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            <div className="foot">
+                            <div className="links">
+                              {links.map((l, i) => (
+                                <a key={i} href={l.href!} target="_blank" rel="noopener noreferrer">
+                                  {linkName(l)}
+                                  {l.pr && l.pr !== "unknown" && <em className="tag">{l.pr}</em>}
+                                </a>
+                              ))}
+                              {issue && (
+                                <a href={issue} target="_blank" rel="noopener noreferrer">
+                                  {c.issue}
+                                </a>
+                              )}
+                              {appLink && <a href={appLink}>Open in {appName}</a>}
+                            </div>
+                            <p className="meta">
+                              <span>Session: {who}</span>
+                              <span>{c.session}</span>
                             </p>
-                          </div>
+                            </div>
+                          </>
                         )}
-                        {!!c.commands?.length && <Commands commands={c.commands} />}
-                        {asking && (
-                          <Questions
-                            questions={qs}
-                            drafts={mine}
-                            id={`answer-${c.session}`}
-                            onChange={(i, d) => saveDrafts((all) => ({ ...all, [keys[i]]: d }))}
-                          />
-                        )}
-                        {c.background && <Background b={c.background} />}
-                        {!!c.subsessions?.length && (
-                          <ul className="subs">
-                            {c.subsessions.map((s, i) => (
-                              <li key={i}>
-                                <span className={`dot ${s.status === "working" ? "working" : s.status === "waiting" ? "waiting" : "done"}`} aria-hidden="true" />
-                                <span>
-                                  <b>{s.name}</b> · {s.status}
-                                  {s.note && <> · {s.note}</>}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <div className="foot">
-                        <div className="links">
-                          {links.map((l, i) => (
-                            <a key={i} href={l.href!} target="_blank" rel="noopener noreferrer">
-                              {linkName(l)}
-                              {l.pr && l.pr !== "unknown" && <em className="tag">{l.pr}</em>}
-                            </a>
-                          ))}
-                          {issue && (
-                            <a href={issue} target="_blank" rel="noopener noreferrer">
-                              {c.issue}
-                            </a>
-                          )}
-                          {appLink && <a href={appLink}>Open in {appName}</a>}
-                        </div>
-                        <p className="meta">
-                          <span>Session: {who}</span>
-                          <span>{c.session}</span>
-                        </p>
-                        </div>
                         {(stuck || (c.status === "waiting" && !answered && !listening)) && (
                           <p className="stuck">
                             {stuck ? "The session hasn't read your answer." : "The session isn't listening for an answer yet."} It is not running <code>dashboard wait</code>, so it needs a nudge
@@ -451,11 +532,6 @@ export default function Page() {
                                   onChange={(e) => saveDrafts((all) => ({ ...all, [keys[0]]: { text: e.target.value } }))}
                                 />
                               </>
-                            )}
-                            {c.stops && !answered && (
-                              <p className="text small">
-                                <Rich text={c.stops} />
-                              </p>
                             )}
                             {qs.length > 1 && ready && missing.length > 0 && (
                               <p className="warn">

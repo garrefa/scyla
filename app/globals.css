@@ -178,7 +178,9 @@ th { font-weight: 600; color: var(--oh-muted); }
 
 .options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-20); }
 .option { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-14); padding: var(--oh-space-8) var(--oh-space-16) var(--oh-space-16); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.option.recommended { outline: 2px solid var(--oh-human); outline-offset: -2px; }
 .option.chosen { outline: 2px solid var(--oh-human); outline-offset: -2px; }
+.option .fold { background: var(--oh-bg); }
 .pick { display: flex; align-items: flex-start; gap: var(--oh-space-12); width: 100%; min-height: 44px; padding: 10px 0 0; border: 0; background-color: transparent; font: var(--oh-body); font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 button.pick { cursor: pointer; }
 .pick .icon { width: 20px; height: 20px; margin-top: 2px; color: var(--oh-muted); }
@@ -236,9 +238,13 @@ button.pick { cursor: pointer; }
 .card-modal .modal-head h2 { font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
 .card-modal .body { padding: var(--oh-space-8) 0 0; }
 /* the card window is canvas: each section is a surface card (16 px radius, 14 px padding, no border), its rows on canvas */
-.card-modal .body > :is(.procs, .blocks, .block, .subs, .foot) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.card-modal .body > :is(.procs, .blocks, .block, .subs, .foot, .section) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
 .card-modal .body > .blocks > * { max-width: 68ch; }
 .card-modal .body > .fold { background: var(--oh-surface); }
+.section { display: grid; gap: var(--oh-space-8); }
+.section h3 { font: var(--oh-ui); }
+.section.more { gap: var(--oh-space-12); }
+.section.more > .fold { background: var(--oh-bg); }
 .foot { display: grid; gap: var(--oh-space-8); }
 .foot .links { margin-block: -8px 0; }
 .foot:has(.links:empty) { gap: 0; }

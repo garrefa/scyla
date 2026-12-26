@@ -242,7 +242,7 @@ It refuses:
 
 Required fields: `title`; in a question `question`, `options`, `recommend` and `why`; in an option `answer` and `means`; in `aws_cost` `monthly`; in `words` both; in `context` `title`; in `links` both; in `subsessions` `name` and `status`.
 
-When `needs` is missing it becomes the question's text, or `3 questions for you` when there are several. There are no length limits.
+When `needs` is missing it becomes the question's text, or `3 questions for you` when there are several, or `Answer the decision page` when the card only opens a page. A session should set a real summary when there are several questions. There are no length limits.
 
 ### `set`
 
@@ -433,20 +433,20 @@ Ages read `now`, `5 min ago`, `3 h ago` (up to 48 hours) or `4 d ago`.
 
 A click opens the card's body in a window that almost fills the page (`CardModal` in `app/cardparts.tsx`: a `<dialog>` up to 1100 px wide and the page height less 48 px, the full screen under 640 px), with the title and a close button in a header that stays at the top. Escape closes it. The page remembers which column a card was opened in, so a card that moves to another column closes.
 
-The body, from top to bottom. Each part shows only when it has content:
+The window title is the question on a one-question waiting card. On a waiting card with several questions, or with a decision page, it is `needs` when that is a real summary, otherwise the work title. Working and done cards keep the work title.
 
-1. `about`
-2. `context`, as closed sections
-3. `needs`, on working and done cards
-4. "Open the decision page", on waiting cards that have one, shown even when the card is collapsed. It opens a full-screen `<dialog>` with the card title, "Send answers" and a close button, and the page in an iframe from `/docs/<path>`. The route `app/docs/[...path]/route.ts` (checks in `lib/docs.ts`) serves only files under the decision-docs folder (real path checked, so symlinks out are refused) that the generator built: a `data-page-type` and a CSP starting `default-src 'none';` with no `unsafe`, `*` or remote source. Same origin, so "Send answers" reads `#page-prompt` from the iframe and posts it to `/api/answer/<session>`; it refuses when no question has an answer, and closing asks first when the page has answers. Cards start collapsed, and the open state is keyed by column and `updated`, so a move or a rewrite closes the card.
+The body of a waiting card, from top to bottom. Each part shows only when it has content:
+
+1. **Situation**: `about`
+2. **Where this stops**: `stops`
+3. "Open the decision page", on waiting cards that have one, shown even when the card is collapsed. It opens a full-screen `<dialog>` with the card title, "Send answers" and a close button, and the page in an iframe from `/docs/<path>`. The route `app/docs/[...path]/route.ts` (checks in `lib/docs.ts`) serves only files under the decision-docs folder (real path checked, so symlinks out are refused) that the generator built: a `data-page-type` and a CSP starting `default-src 'none';` with no `unsafe`, `*` or remote source. Same origin, so "Send answers" reads `#page-prompt` from the iframe and posts it to `/api/answer/<session>`; it refuses when no question has an answer, and closing asks first when the page has answers. Cards start collapsed, and the open state is keyed by column and `updated`, so a move or a rewrite closes the card. A decision-page card has no questions on the card: the page holds them.
+4. Questions, **only while the card waits for an answer**
 5. Commands, numbered, each with its own Copy button that says **Copied** or **Copy failed** for 2 seconds. A pressed button then stays green with a check until the page reloads, for that version of the card only (`copyMark` in `lib/copy.ts`, the card from `CopyScope` in `app/parts.tsx`)
-6. Questions, **only while the card waits for an answer**
-7. "Background and what was ruled out", as one closed section
-8. Subsessions, with a status dot, name, status and note
-9. Links, then the issue, then **Open in Claude**
-10. The session's app title and its name
-11. A warning when the session isn't listening or hasn't read the answer, with a link to open it in Claude
-12. The answer form, on waiting cards
+6. **More**: `context` as closed sections, "Background and what was ruled out", subsessions, links, the issue, **Open in Claude**, and the session's app title and name
+7. A warning when the session isn't listening or hasn't read the answer, with a link to open it in Claude
+8. The answer form
+
+A working or done card still shows `about`, `context`, `needs`, commands, background, subsessions, links and the session, in that order.
 
 Waiting cards not yet answered also have Dismiss beside the send button. After a confirm, it posts `NUDGE` from `lib/questions.ts` as the answer, which tells the session the owner already replied in their conversation in Claude or Codex.
 
@@ -462,15 +462,14 @@ Waiting cards not yet answered also have Dismiss beside the send button. After a
 
 One question shows directly. Several become numbered sections, with the first one open. Each section's header shows the question and **No answer yet** or **Your answer: …**, and a check replaces the number once it's answered. **Next question** closes the current section, opens the next, moves the keyboard focus there and scrolls to it.
 
-Inside a question: its `about`, a closed "Words used here" section, the recommendation with its reason, the options, and a text box.
+Inside a question: its `about`, a closed "Words used here" section, the recommended option first, the other options, and a text box.
 
 Each option shows:
 
-- a button with a circle, the answer, and the tags **Recommended** and **Your choice**. Clicking a chosen option again clears it
+- a button with a circle, the answer, and the tags **Recommended** and **Your choice**. The recommended option has an outline. Clicking a chosen option again clears it
 - what it means
-- Work, Impact on what is built, and AWS cost (per month and one-off)
-- Pros and Cons side by side
-- closed sections: "Examples and use cases" (use it when, not when, example), "Sample code" with a Copy button, and "More detail"
+- on the recommended option, the reason (`why`)
+- closed sections: "Work, impact, cost, pros and cons", "Examples and use cases" (use it when, not when, example), "Sample code" with a Copy button, and "More detail"
 
 The text box is "Or write your own answer", and becomes "Add a note (optional)" once an option is chosen. A question counts as answered with a choice, a text or both.
 
@@ -478,7 +477,7 @@ The text box is "Or write your own answer", and becomes "Add a note (optional)" 
 
 - One Send button per card. It's disabled until at least one question has an answer. Cmd+Enter or Ctrl+Enter also sends.
 - With several questions it reads `Send 2 of 3 answers`, and a line names the questions still open. The owner can send anyway.
-- `stops` shows above the button, so the owner sees what isn't being approved.
+- `stops` shows under **Where this stops**, after the situation, so the owner sees what isn't being approved before the questions.
 - Half-finished answers are kept in the browser and survive a reload. They're stored under the session **and the question's text**, so a rewritten card never shows an answer to a different question. Sending clears them.
 - After sending, the card moves to Working and says "Answer sent", with a small box "Add to your answer". Text sent before the session reads the first answer reaches it together with that answer.
 
