@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./odd-humans.css"; // a copy of oh-brand/tokens/odd-humans.css, with the font paths changed
 import "./globals.css";
+import { Footer } from "./footer";
 import { Shell } from "./notices";
 
 export const metadata: Metadata = { title: "Scylla" };
@@ -14,7 +15,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: theme }} />
-        <Shell>{children}</Shell>
+        <Shell>
+          {children}
+          <Footer />
+        </Shell>
       </body>
     </html>
   );

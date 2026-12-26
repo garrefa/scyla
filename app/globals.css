@@ -52,7 +52,8 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 
 /* every page; the Flow page has the notifications on its right */
 .shell { display: flex; align-items: flex-start; }
-.shell-main { flex: 1; min-width: 0; container-type: inline-size; }
+.shell-main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 100dvh; container-type: inline-size; }
+.shell-main > :is(main, .page) { flex: 1; }
 .notices { position: sticky; top: 0; display: flex; flex: none; flex-direction: column; gap: var(--oh-space-8); width: 320px; height: 100dvh; padding: var(--oh-space-14) var(--oh-space-8); border-left: 1px solid var(--oh-line); overflow: hidden auto; background: var(--oh-bg); }
 .notices-head { display: flex; flex: none; align-items: center; gap: var(--oh-space-8); }
 .notices-head h2 { display: flex; flex: 1; align-items: center; gap: var(--oh-space-8); min-width: 0; padding-left: var(--oh-space-12); font: var(--oh-ui); }
@@ -310,8 +311,14 @@ button.pick { cursor: pointer; }
   :is(.btn, .chip, .board h2 .btn) { min-height: 44px; }
   .theme-switch button { height: 44px; }
 }
+/* footer: same bar as the header, muted until the GitHub link is hovered */
+.site-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--oh-space-12); margin-top: auto; padding: var(--oh-space-14) var(--oh-space-20); border-top: 1px solid var(--oh-line); }
+.site-foot a { display: inline-flex; align-items: center; min-height: 44px; font: var(--oh-ui); font-weight: 500; color: var(--oh-muted); text-decoration: none; }
+.site-foot a:is(:hover, :focus-visible) { color: var(--oh-text); }
+
 @media (width < 768px) {
   .top { padding-inline: var(--oh-space-14); }
+  .site-foot { padding-inline: var(--oh-space-14); }
   /* no room beside the page: the open panel lies over it */
   [data-notices="open"] .notices { position: fixed; right: 0; z-index: 2; width: min(320px, calc(100vw - 28px)); box-shadow: var(--oh-shadow-raised); }
   .page { padding: var(--oh-space-28) var(--oh-space-14); }
