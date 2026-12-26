@@ -284,7 +284,19 @@ export default function Page() {
               )}
             </h2>
             <div className="col">
-              {!loaded && <div className="skeleton" aria-hidden="true" />}
+              {!loaded && (
+                <div className="colbones skel" aria-busy="true">
+                  <span className="sr-only">Loading cards…</span>
+                  {[80, 62, 70].map((w, i) => (
+                    <div key={i} className="card" aria-hidden="true">
+                      <div className="head">
+                        <span><i className="bone" style={{ width: "90%" }} /><i className="bone" style={{ width: `${w - 20}%` }} /></span>
+                        <i className="bone small" style={{ width: "40%" }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {loaded && by(cl.id).length === 0 && cl.empty && <p className="empty">{cl.empty}</p>}
               {by(cl.id).map((c) => {
                 const st = col(c);
@@ -311,7 +323,7 @@ export default function Page() {
                 const idle = st === "working" && !!si && !si.working; // a static blue dot; working, subagents included, keeps the pulsing green one
                 const showProcs = st === "working" && !!key && !!c.app?.id;
                 return (
-                  <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`}>
+                  <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`} data-motion="fade">
                     <button
                       type="button"
                       className="head"

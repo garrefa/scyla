@@ -112,3 +112,7 @@
     .graph svg:not(.icon) { min-width: 36rem; }
   }
 }
+/* a tab's content fades in when it replaces the loading shape (APP-GUIDE "Motion": fade) */
+@media (prefers-reduced-motion: no-preference) {
+  .flowpage .panel > :not(.skel) { animation: oh-fade-in var(--oh-motion) var(--oh-ease); }
+}

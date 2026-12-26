@@ -3,6 +3,7 @@ import "./machine.css";
 import type { Machine as View, Measure, Top } from "../../lib/procs";
 import { bytes } from "../../app/cardparts";
 import { appOf } from "../../lib/links";
+import type { Card } from "../../lib/store";
 import type { WidgetProps } from "../types";
 
 const PANELS: { m: Measure; title: string; total: (v: View, n: number) => string; one: (v: View, n: number) => string }[] = [
@@ -25,11 +26,11 @@ function line(series: (number | null)[], max: number) {
   return d;
 }
 
-function Panel({ view, p }: { view: View; p: (typeof PANELS)[number] }) {
+function Panel({ view, p, cards }: { view: View; p: (typeof PANELS)[number]; cards: Card[] }) {
   const top: Top[] = view.top[p.m];
   if (!top.length)
     return (
-      <div className="mpanel">
+      <div className="mpanel" data-motion="fade">
         <h3>{p.title}</h3>
         <p className="merr">No session is using any now.</p>
       </div>
@@ -37,7 +38,7 @@ function Panel({ view, p }: { view: View; p: (typeof PANELS)[number] }) {
   const max = Math.max(1, ...top.flatMap((t) => t.series.map((v) => v ?? 0)));
   const now = view.totals[p.m].at(-1) ?? 0;
   return (
-    <div className="mpanel">
+    <div className="mpanel" data-motion="fade">
       <h3>
         {p.title} <span>{p.total(view, now)}</span>
       </h3>
@@ -47,15 +48,19 @@ function Panel({ view, p }: { view: View; p: (typeof PANELS)[number] }) {
         ))}
       </svg>
       <ol aria-label={`Top 5 sessions by ${p.title.toLowerCase()}`}>
-        {top.map((t, i) => (
-          <li key={t.id}>
-            <a href={appOf(t.id)?.href} title={`Open ${t.name} in ${appOf(t.id)?.name ?? "its app"}`}>
-              <i style={{ background: `var(--oh-graph-${i + 1})` }} aria-hidden="true" />
-              <span className="mname">{t.name}</span>
-              <span className="mval">{p.one(view, t.now)}</span>
-            </a>
-          </li>
-        ))}
+        {top.map((t, i) => {
+          // a session with a card opens that card's window (its processes); one without opens its app
+          const card = cards.find((c) => c.app?.id === t.id);
+          return (
+            <li key={t.id}>
+              <a href={card ? `/#card=${card.session}` : appOf(t.id)?.href} title={card ? `Open the card ${card.title || card.session}` : `Open ${t.name} in ${appOf(t.id)?.name ?? "its app"}`}>
+                <i style={{ background: `var(--oh-graph-${i + 1})` }} aria-hidden="true" />
+                <span className="mname">{t.name}</span>
+                <span className="mval">{p.one(view, t.now)}</span>
+              </a>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -107,14 +112,14 @@ function subscribe(apiKey: string, fn: (f: Feed) => void) {
 /** One measure: the Claude and Codex sessions using the most of it now, its top 5 over the last minutes. Needs the key. */
 function usage(m: Measure) {
   const p = PANELS.find((x) => x.m === m)!;
-  return function Usage({ apiKey }: WidgetProps) {
+  return function Usage({ apiKey, cards }: WidgetProps) {
     const [f, setF] = useState<Feed>(feed);
     useEffect(() => (apiKey ? subscribe(apiKey, setF) : undefined), [apiKey]);
     if (!apiKey) return null;
     return (
       <section className="stat machine" aria-label={`Top 5 sessions by ${p.title.toLowerCase()}`}>
         {f.err && <p className="merr" role="alert">{f.err}</p>}
-        {f.view ? <Panel view={f.view} p={p} /> : <PanelBones title={p.title} />}
+        {f.view ? <Panel view={f.view} p={p} cards={cards} /> : <PanelBones title={p.title} />}
       </section>
     );
   };

@@ -101,7 +101,25 @@ function useView<T>(query: string | null, seen: (s: State) => void) {
   const mine = got?.query === query ? got : null;
   return { data: mine?.data, error: mine?.error };
 }
-const Wait = ({ error }: { error?: string }) => (error ? <p className="err" role="alert">{error}</p> : <div className="skeleton" role="status" aria-label="Loading" />);
+// the loading shape (APP-GUIDE "Loading skeleton"): a row of facts and three rows, like most tabs
+const Wait = ({ error }: { error?: string }) =>
+  error ? (
+    <p className="err" role="alert">{error}</p>
+  ) : (
+    <div className="part skel" aria-busy="true">
+      <span className="sr-only">Loading…</span>
+      <div className="facts-row" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="fact"><b><i className="bone" style={{ width: "3.5rem" }} /></b><span><i className="bone small" style={{ width: "7rem" }} /></span></div>
+        ))}
+      </div>
+      <div className="items" aria-hidden="true">
+        {[55, 40, 48].map((w, i) => (
+          <div key={i} className="item"><div className="main"><i className="bone" style={{ width: `${w}%` }} /><i className="bone small" style={{ width: `${w - 20}%` }} /></div></div>
+        ))}
+      </div>
+    </div>
+  );
 
 const STATUS: Record<string, [keyof typeof MARK, string]> = {
   need_rebase: ["warn", "Needs a rebase"], conflict: ["bad", "Merge conflict"], mergeable: ["ok", "Can merge"], ci_must_pass: ["warn", "Pipeline must pass"], ci_still_running: ["info", "Pipeline runs"],

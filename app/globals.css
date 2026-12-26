@@ -25,7 +25,6 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 :is(.ok, .warn) .icon { width: 16px; height: 16px; }
 .err { color: var(--oh-danger); font: var(--oh-ui); }
 .empty { color: var(--oh-muted); }
-.skeleton { height: 84px; border-radius: var(--oh-radius-large); background: var(--oh-surface); }
 
 /* bar */
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oh-space-12); padding: var(--oh-space-14) var(--oh-space-20); border-bottom: 1px solid var(--oh-line); }
@@ -273,6 +272,15 @@ button.pick { cursor: pointer; }
 /* loading skeleton (APP-GUIDE "Loading skeleton"): shown after 300 ms so fast loads don't flash */
 .bone { display: block; height: 14px; border-radius: var(--oh-radius-pill); background: color-mix(in srgb, var(--oh-text) 12%, transparent); animation: bone 1.4s ease-in-out infinite; }
 .bone.small { height: 10px; }
+.bone.big { height: 22px; }
+/* a bone standing in for a line of text keeps that line's height, so nothing jumps when the text arrives */
+:is(h2, h3, b, .ptile-head, .pfacts div) > .bone { display: inline-block; vertical-align: middle; }
+.ptile .bone { margin-block: 3px; } /* the height of the name, caption and value lines */
+.colbones, .procbones { display: grid; grid-template-columns: minmax(0, 1fr); }
+.colbones { gap: var(--oh-space-12); }
+.colbones .bone { margin-block: 2px; } /* 18 px: a title line */
+.colbones .bone.small { margin-block: 4px; } /* 18 px: the facts line */
+.procbones { gap: var(--oh-space-20); }
 @keyframes bone { 50% { opacity: .45; } }
 .skel { opacity: 0; animation: skel-in 1ms 300ms forwards; }
 @keyframes skel-in { to { opacity: 1; } }
@@ -293,7 +301,6 @@ button.pick { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .card.shake { animation: shake 2s ease-in-out infinite; }
   .dot.working { animation: pulse 1.4s infinite; }
-  .skeleton { animation: pulse 1.4s infinite; }
   .fold[open] > .fold-body, .question[open] > .question-body { animation: oh-fade-in var(--oh-motion) var(--oh-ease); }
 }
 @media (prefers-reduced-motion: reduce) { :is(.line, .fold summary, .question > summary) .icon { transition: none; } }
