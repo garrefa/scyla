@@ -2,6 +2,7 @@
 // The card window, the process view on the back of a working card, and the hold-to-reset done counter.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Proc } from "../lib/procs";
+import { sortProcs, type SortKey } from "../lib/procsort";
 import { Icon } from "./parts";
 
 /** A card's body in a window that almost fills the page. Escape or the close button closes it. */
@@ -40,6 +41,7 @@ const SHOWN = 12;
 export function ProcView({ session, apiKey }: { session: string; apiKey: string }) {
   const [procs, setProcs] = useState<Proc[] | null>(null);
   const [err, setErr] = useState("");
+  const [order, setOrder] = useState<SortKey | null>(null);
   useEffect(() => {
     let off = false;
     const load = () =>
@@ -62,12 +64,12 @@ export function ProcView({ session, apiKey }: { session: string; apiKey: string 
   const mem = procs?.reduce((t, p) => t + p.mem, 0) ?? 0;
   const totals = procs?.length
     ? ([
-        ["CPU", `${cpu.toFixed(1)}%`],
-        ["Memory", bytes(mem)],
-        ["Disk read", bytes(sum(procs, "read"))],
-        ["Disk written", bytes(sum(procs, "written"))],
-        ["Network in", bytes(sum(procs, "netIn"))],
-        ["Network out", bytes(sum(procs, "netOut"))],
+        ["cpu", "CPU", `${cpu.toFixed(1)}%`],
+        ["mem", "Memory", bytes(mem)],
+        ["read", "Disk read", bytes(sum(procs, "read"))],
+        ["written", "Disk written", bytes(sum(procs, "written"))],
+        ["netIn", "Network in", bytes(sum(procs, "netIn"))],
+        ["netOut", "Network out", bytes(sum(procs, "netOut"))],
       ] as const)
     : [];
   return (
@@ -77,16 +79,16 @@ export function ProcView({ session, apiKey }: { session: string; apiKey: string 
       {!procs && !err && <div className="skeleton" aria-hidden="true" />}
       {!!procs?.length && (
         <>
-          <div className="stats" aria-label="Totals">
-            {totals.map(([label, value]) => (
-              <div key={label} className="stat">
+          <div className="stats" aria-label="Totals. Select one to sort the processes by it, low to high">
+            {totals.map(([key, label, value]) => (
+              <button key={key} type="button" className="stat" aria-pressed={order === key} title={order === key ? "Back to the normal order" : `Sort by ${label.toLowerCase()}, low to high`} onClick={() => setOrder(order === key ? null : key)}>
                 <b>{value}</b>
-                <span>{label}</span>
-              </div>
+                <span>{label}{order === key && <Icon name="up" />}</span>
+              </button>
             ))}
           </div>
           <ul className="ptiles">
-            {procs.slice(0, SHOWN).map((p) => (
+            {sortProcs(procs, order).slice(0, SHOWN).map((p) => (
               <li key={p.pid} className="ptile" title={p.command}>
                 <div className="ptile-head">
                   <b>{p.name || p.command.split(" ")[0]}</b>

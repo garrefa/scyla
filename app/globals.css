@@ -248,6 +248,9 @@ button.pick { cursor: pointer; }
 .procs { display: grid; gap: var(--oh-space-20); }
 /* totals and processes are tiles: canvas on the surface card */
 .procs .stat, .ptile { background-color: var(--oh-bg); }
+.procs .stat:hover, .procs .stat[aria-pressed="true"] { background-color: color-mix(in oklab, var(--oh-text) 12%, var(--oh-bg)); }
+.procs .stat span { display: inline-flex; align-items: center; gap: 4px; }
+.procs .stat span .icon { width: 14px; height: 14px; }
 /* six totals in even rows: 6, 3 or 2 across */
 .procs .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 1100px) { .procs .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
