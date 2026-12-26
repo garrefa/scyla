@@ -17,6 +17,18 @@ It has three parts:
 
 `data/` holds your key, the cards and the answers. It is created on first use and never committed.
 
+## Install
+
+```sh
+git clone https://github.com/garrefa/scylla.git
+cd scylla
+./install.sh
+```
+
+It checks Node.js 24+ and Python 3, builds the app, links the skills into Claude Code (`~/.claude/skills`) and Codex (`~/.codex/skills`, and lets Codex's sandbox write `data/`), prints the prompt to send your open sessions, starts the server on `127.0.0.1:8792` and opens the dashboard. Keep that window open; Ctrl+C stops the server. Run it again after a `git pull`: it changes only what is missing. `./install.sh --no-start` sets up without starting. `DASHBOARD_BIND`, `DASHBOARD_PORT`, `DASHBOARD_DATA` and `DASHBOARD_DOCS` work as below.
+
+The steps below do the same by hand.
+
 ## Set it up, step by step
 
 ### 1. Check the prerequisites

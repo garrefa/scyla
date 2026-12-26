@@ -12,6 +12,8 @@ if (!binds.length || binds.some((b) => ["0.0.0.0", "::", "*"].includes(b))) {
   process.exit(1);
 }
 
+// A clickable link (OSC 8) in a terminal; plain text in a log or pipe.
+const link = (url) => (process.stdout.isTTY ? `\x1b]8;;${url}\x1b\\${url}\x1b]8;;\x1b\\` : url);
 const app = next({ dev: false, dir: import.meta.dirname });
 const handle = app.getRequestHandler();
 await app.prepare();
@@ -22,7 +24,7 @@ for (const b of binds) {
     process.exit(1); // launchd restarts us; the address may not be up yet
   });
   // With the key, so opening the printed address once signs the browser in (under launchd it goes to data/server.log).
-  s.listen(port, b, () => console.log(`listening http://${b.includes(":") ? `[${b}]` : b}:${s.address().port}/#k=${key()}`));
+  s.listen(port, b, () => console.log(`listening ${link(`http://${b.includes(":") ? `[${b}]` : b}:${s.address().port}/#k=${key()}`)}`));
 }
 
 // The Flow page's history grows without anyone looking at it: Claude Code deletes its logs after about a month. A read of the page's data starts the update.
