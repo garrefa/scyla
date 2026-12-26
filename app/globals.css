@@ -312,7 +312,7 @@ button.pick { cursor: pointer; }
   .theme-switch button { height: 44px; }
 }
 /* footer: same bar as the header, muted until the GitHub link is hovered */
-.site-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oh-space-12); margin-top: auto; padding: var(--oh-space-14) var(--oh-space-20); border-top: 1px solid var(--oh-line); }
+.site-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--oh-space-12); margin-top: auto; padding: var(--oh-space-14) var(--oh-space-20); border-top: 1px solid var(--oh-line); }
 .site-foot a { display: inline-flex; align-items: center; min-height: 44px; font: var(--oh-ui); font-weight: 500; color: var(--oh-muted); text-decoration: none; }
 .site-foot a:is(:hover, :focus-visible) { color: var(--oh-text); }
 
