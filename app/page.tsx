@@ -367,9 +367,11 @@ export default function Page() {
                         {c.about && <Blocks text={c.about} />}
                         {!!c.context?.length && <Context items={c.context} />}
                         {c.needs && c.status !== "waiting" && (
-                          <p className="text">
-                            <Rich text={c.needs} />
-                          </p>
+                          <div className="blocks">
+                            <p>
+                              <Rich text={c.needs} />
+                            </p>
+                          </div>
                         )}
                         {!!c.commands?.length && <Commands commands={c.commands} />}
                         {asking && (
@@ -394,6 +396,7 @@ export default function Page() {
                             ))}
                           </ul>
                         )}
+                        <div className="foot">
                         <div className="links">
                           {links.map((l, i) => (
                             <a key={i} href={l.href!} target="_blank" rel="noopener noreferrer">
@@ -412,6 +415,7 @@ export default function Page() {
                           <span>Session: {who}</span>
                           <span>{c.session}</span>
                         </p>
+                        </div>
                         {(stuck || (c.status === "waiting" && !answered && !listening)) && (
                           <p className="stuck">
                             {stuck ? "The session hasn't read your answer." : "The session isn't listening for an answer yet."} It is not running <code>dashboard wait</code>, so it needs a nudge

@@ -132,7 +132,6 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-24); padding: var(--oh-space-8) var(--oh-space-14) var(--oh-space-20); }
 .body > .btn { justify-self: start; }
-.text { max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-8); }
 .label { font: var(--oh-ui); color: var(--oh-muted); }
 /* a straight quote line with square ends: never a one-side border on a rounded box */
@@ -237,6 +236,14 @@ button.pick { cursor: pointer; }
 .card-modal .modal-head { position: sticky; top: 0; z-index: 1; gap: var(--oh-space-14); background: var(--oh-bg); }
 .card-modal .modal-head h2 { font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
 .card-modal .body { padding: var(--oh-space-8) 0 0; }
+/* the card window is canvas: each section is a surface card (16 px radius, 14 px padding, no border), its rows on canvas */
+.card-modal .body > :is(.procs, .blocks, .block, .subs, .foot) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.card-modal .body > .blocks > * { max-width: 68ch; }
+.card-modal .body > .fold { background: var(--oh-surface); }
+.card-modal .proclist li { background: var(--oh-bg); }
+.foot { display: grid; gap: var(--oh-space-8); }
+.foot .links { margin-block: -8px 0; }
+.foot:has(.links:empty) { gap: 0; }
 @media (max-width: 640px) { .modal.card-modal { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; } }
 /* an open working card: what its session runs now */
 .procs { display: grid; gap: var(--oh-space-8); }

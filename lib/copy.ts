@@ -9,7 +9,8 @@ export async function copyText(text: string): Promise<boolean> {
     box.readOnly = true;
     box.style.cssText = "position:fixed;top:0;opacity:0";
     const focused = document.activeElement as HTMLElement | null;
-    document.body.append(box);
+    // with a modal dialog open the rest of the page is inert, so the box must sit in the top dialog to be selectable
+    ([...document.querySelectorAll("dialog[open]")].pop() ?? document.body).append(box);
     box.select();
     const ok = document.execCommand("copy");
     box.remove();
