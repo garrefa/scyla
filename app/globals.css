@@ -219,6 +219,10 @@ button.pick { cursor: pointer; }
 .stuck a { color: var(--oh-primary); }
 .answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-8); }
 .answer label { font: var(--oh-ui); }
+.answer-label { display: flex; align-items: center; justify-content: space-between; gap: var(--oh-space-8); }
+.answer-label .dictate { width: 44px; height: 44px; }
+.dictate[aria-pressed="true"] { color: var(--oh-human); }
+.dictate-live { font: var(--oh-ui); color: var(--oh-human); }
 .answer textarea { display: block; width: 100%; min-height: 44px; padding: 10px var(--oh-space-14); border: 1px solid var(--oh-field-line); border-radius: var(--oh-radius-medium); background: var(--oh-bg); color: var(--oh-text); font: var(--oh-body); resize: vertical; }
 .answer textarea::placeholder { color: var(--oh-muted); opacity: 1; }
 

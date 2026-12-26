@@ -5,6 +5,7 @@ import { copyMark, copyText, markCopied, wasCopied } from "../lib/copy";
 import { groupLines } from "../lib/blocks";
 import { isSet, type Draft } from "../lib/questions";
 import type { Card, Option, Question } from "../lib/store";
+import { AnswerBox } from "./voice";
 
 // Lucide icons
 const ICONS = {
@@ -325,8 +326,12 @@ function QuestionBody({ q, draft, id, onChange }: { q: Question; draft?: Draft; 
         })}
       </ul>
       <div className="answer">
-        <label htmlFor={id}>{draft?.pick ? "Add a note (optional)" : "Or write your own answer"}</label>
-        <textarea id={id} rows={3} value={draft?.text ?? ""} onChange={(e) => onChange({ ...draft, text: e.target.value })} />
+        <AnswerBox
+          id={id}
+          label={draft?.pick ? "Add a note (optional)" : "Or write your own answer"}
+          value={draft?.text ?? ""}
+          onChange={(text) => onChange({ ...draft, text })}
+        />
       </div>
     </>
   );
