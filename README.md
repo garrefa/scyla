@@ -1,12 +1,21 @@
-# Scylla Cave
+<img src="public/brand/lockup-scylla-purple-full.webp" alt="Scylla" width="480">
 
-A live web page with one card per Claude Code or Codex session. A session that waits for you (a decision, an approval, a command only you can run) puts its question on a card; you answer on the page, and the answer wakes the waiting session.
+# Scylla
+
+Scylla is a live dashboard for your Claude Code and Codex sessions. See what every session is doing, answer the ones that need you, and watch what they use, on one page you can open from your computer or phone.
+
+- **Answer from the page.** Each session keeps a card with its status. When it needs you (a decision, an approval, a command only you can run), the card shows the question and its options. Your answer goes straight back to the waiting session.
+- **Live metrics.** Graphs show CPU, memory, disk and network, with the sessions using the most of each. Cards show whether a session is running or idle, and its agents and pull requests. The Flow page adds the merge queue and how long each issue's steps take.
+- **Your own widgets and buttons.** Reorder, resize or remove the widgets on the page. Add your own [widgets](widgets/README.md) and [header buttons](menu/README.md) as small React components: share them in git, or keep them in a personal folder that git ignores.
+- **Claude Code and Codex.** Sessions from both use the same board, the same command and the same skill.
+
+Scylla runs on your own computer, and your cards and answers stay there. The live graphs need macOS.
 
 It has three parts:
 
 - **The website**: a Next.js app (`app/`, `lib/`) run by `server.mjs`.
 - **The `dashboard` CLI**: a Python script at the repository root that sessions use to write cards and wait for answers.
-- **The Claude skill** in [`skills/dashboard/`](skills/dashboard/SKILL.md): teaches Claude when and how to use the CLI.
+- **The skill** in [`skills/dashboard/`](skills/dashboard/SKILL.md): teaches Claude and Codex when and how to use the CLI.
 
 `data/` holds your key, the cards and the answers. It is created on first use and never committed.
 
@@ -17,13 +26,13 @@ It has three parts:
 - macOS (other systems are untested; set `DASHBOARD_BIND` there, see step 4)
 - Node.js 24 or newer, with npm: `node -v`
 - Python 3 (the system one is fine): `python3 -V`
-- Git and Claude Code
+- Git, and Claude Code or Codex
 
 ### 2. Clone the repository
 
 ```sh
-git clone <repository-url> dashboard
-cd dashboard
+git clone https://github.com/garrefa/scylla.git
+cd scylla
 ```
 
 Every command below runs from this folder.
@@ -37,7 +46,7 @@ npm run build
 
 The server runs the built app, so build again after every `git pull`.
 
-### 4. Start the dashboard
+### 4. Start Scylla
 
 ```sh
 DASHBOARD_BIND=127.0.0.1 ./start.sh
@@ -61,7 +70,7 @@ It prints one address per host, like `http://127.0.0.1:8792/#k=...`. Open it in 
 
 The page keeps the key in the browser and removes it from the address bar, so you need the full address only once per browser and address. Use the same `DASHBOARD_BIND` and `DASHBOARD_PORT` as the server, so the addresses match.
 
-### 6. Install the Claude skill
+### 6. Install the skill
 
 The skill teaches every Claude Code session to post its status and questions here. Link it into your Claude skills folder:
 
@@ -93,7 +102,7 @@ Codex's sandbox lets a session write only inside its own workspace, so `dashboar
 
 ```toml
 [sandbox_workspace_write]
-writable_roots = ["/path/to/scylla-cave/data"]
+writable_roots = ["/path/to/scylla/data"]
 ```
 
 ### 7. Install the decision-page skill (optional)
@@ -132,7 +141,7 @@ On the page, cards start collapsed; click one to read it and answer. The [skill]
 
 ## Widgets
 
-The boxes in the top row of the Cards page come from two folders, and the page shows both: `widgets/public/` (in git, shared with everyone) first, then `widgets/personal/` (gitignored, yours only). A fresh clone has none, so the row is hidden.
+The boxes in the top row of the Cards page come from two folders, and the page shows both: `widgets/public/` (in git, shared with everyone) first, then `widgets/personal/` (gitignored, yours only). A fresh clone has the CPU, memory, disk and network graphs.
 
 1. Put a widget in one of the two folders and list it in that folder's index: `widgets/public/index.ts`, or `widgets/personal/index.tsx` (create it the first time). Types are in `widgets/types.ts`; `widgets/public/example.tsx` is a small example.
 2. Each widget gets `{ apiKey, workspace, cards }`: this browser's dashboard key (`""` when it has none), the selected workspace chip (`"all"` for every workspace) and every card on the board. It returns one `<div className="stat">` box (value in `<b>`, label in `<span>`) or `null`, and fetches its own data.
@@ -140,9 +149,9 @@ The boxes in the top row of the Cards page come from two folders, and the page s
 
 [`widgets/README.md`](widgets/README.md) has the details.
 
-### Sessions row
+### Session names
 
-Under the widgets, a second row shows one box per Claude Code session (Claude desktop app) and per Codex thread that was active in the last 7 days and is not archived, newest first; hover a box for its app and time. It reads the desktop app's session files in `~/Library/Application Support/Claude/claude-code-sessions/` (set `DASHBOARD_CLAUDE_SESSIONS` to point elsewhere) and Codex's `threads` table in `~/.codex/state_<n>.sqlite`, read only (set `DASHBOARD_CODEX_STATE` to point elsewhere). Codex's own list rules apply: no archived, empty or attached threads. It shows only on a device with the key, and is hidden when neither app is there. **Hide sessions**, at the end of the workspace filters, hides the row; each browser remembers the choice.
+The usage widgets name each session from the Claude desktop app's session files in `~/Library/Application Support/Claude/claude-code-sessions/` (set `DASHBOARD_CLAUDE_SESSIONS` to point elsewhere) and Codex's `threads` table in `~/.codex/state_<n>.sqlite`, read only (set `DASHBOARD_CODEX_STATE` to point elsewhere).
 
 ## Run it at login (optional, macOS)
 
@@ -226,15 +235,18 @@ dashboard url              # the page addresses with your key; open one once per
 - `data/cards/<session>.json`: one card per session. `data/answers/<session>.txt`: an answer that waits for `dashboard wait`. Answers already read go to `data/answers/done/`. `data/.key` (mode 600) holds your key. `data/` is never served.
 - `server.mjs` is a single process that listens on each address in `DASHBOARD_BIND`, so live updates are shared. `/api/events` sends every card when the page connects, and again each time a card file changes. `POST /api/answer/<session>` needs the `X-Dashboard-Key` header and a card for that session, and accepts at most 64 KB.
 - The page reads the key from `#k=...` in its address, keeps it in the browser and removes it from the address bar. `?workspace=<name>` opens it filtered to one workspace.
-- **Dismiss:** each card in Done or ready has a Dismiss button under its line of facts (needs the key). It moves the card file to `data/dismissed/`; nothing is deleted, and the card comes back if its session runs `dashboard set` again. A waiting card you answered elsewhere has Dismiss beside Send answer: it tells the session to read your latest message in its conversation instead.
-- **Done count:** the Done or ready header counts finished tasks since the last reset, kept in `data/done-since`. Press and hold the count for 1.5 seconds to reset it (key needed).
+- **Dismiss:** each card in Done has a Dismiss button under its line of facts (needs the key). It moves the card file to `data/dismissed/`; nothing is deleted, and the card comes back if its session runs `dashboard set` again. A waiting card you answered elsewhere has Dismiss beside Send answer: it tells the session to read your latest message in its conversation instead.
+- **Archived sessions:** when the server starts and every 10 minutes after, cards whose Claude session is archived move to `data/dismissed/` too, whatever their status, waiting included. Each move is in the server log. A card written outside the desktop app, or by a Codex thread, has no record to check, so it stays.
+- **Done count:** the counter beside Done is finished tasks since the last reset, dismissed ones included, kept in `data/done-since`; `POST /api/done` with the key resets it. **Dismiss** in the header, held for 1.5 seconds, dismisses every card in the column (key needed; hidden when the column is empty).
 - **Usage widgets:** with the key, the top row starts with four shared boxes: CPU, memory, disk and network, each a small graph with the 5 Claude or Codex sessions using the most of it, over the last 3 minutes. Click a session to open it in its app. macOS only.
+- **Header buttons:** every button in the header menu is a numbered folder in `menu/public/` (shared) or the gitignored `menu/personal/`; the number sets the order (see `menu/README.md`).
+- **Editable widget grid:** with the key, **Edit widgets** lets you reorder (buttons or drag), widen or narrow, remove and bring back the widgets in the top row. The layout is saved on the server, so every device shows the same row.
 - **Card window and process view:** a click opens a card in a window that almost fills the page. With the key, an open Working card also lists what its session runs now: each process with CPU, memory, disk and network, refreshed every 2 seconds. macOS only.
 - **Notifications:** a panel on the right of the Flow page lists each card that needs you, newest first. Collapsed, it is a bell with the count in the top bar.
 - **Flow page:** `/flow` shows the merge queue, each issue's timeline, averages for a period and blocked tool calls. Its history is in `data/flow.db` (SQLite). Section 12b of [REBUILD.md](REBUILD.md) has its sources and rules.
 - **Issue link:** the issue tag on a card links to the card's own link for that issue, or else to the Linear issue (the workspace is set in `app/page.tsx`).
-- **Release tags and stuck alert** (need the `glab` CLI signed in; without it they show nothing): every GitLab merge request link on a card reads `PR#<number>` and shows `open`, `closed`, `unreleased` or `released`, and a card in Done or ready with a merged, unreleased merge request gets an "Unreleased" tag. Released means the merged commit is in the newest successful pipeline named `release` on the target branch; projects without one show no release tag. A card shows a warning when an open merge request it links has a failed pipeline or a merge conflict, or when it says `working` and its session has done nothing for more than 15 minutes. `/api/releases` returns both, with GitLab answers cached for 2 to 3 minutes.
-- **Session state on each card**: a card that names its session shows **Running** or **Idle**, and how many sessions and subagents it started and how many PRs are its own (pushed from it or linked on the card). Checked every minute.
+- **Release tags and stuck alert** (need the `glab` CLI signed in; without it they show nothing): every GitLab merge request link on a card reads `PR#<number>` and shows `open`, `closed`, `unreleased` or `released`, and a card in Done with a merged, unreleased merge request gets an "Unreleased" tag. Released means the merged commit is in the newest successful pipeline named `release` on the target branch; projects without one show no release tag. A card shows a warning when an open merge request it links has a failed pipeline or a merge conflict, or when it says `working` and its session has done nothing for more than 15 minutes. `/api/releases` returns both, with GitLab answers cached for 2 to 3 minutes.
+- **Session state on each card**: a card that names its session shows a pulsing green dot while it or anything it started works and a static blue one when all are idle, how many of the sessions and subagents it started are still active, and its PRs as open of total, such as `2/5 PRs` (pushed from it or linked on the card; drafts count as open, an unknown state doesn't). Checked every minute.
 
 ### On the page
 
@@ -242,7 +254,7 @@ dashboard url              # the page addresses with your key; open one once per
 - Text on an open card can be selected and copied, including titles and options; releasing the mouse after a selection doesn't close the card or pick an option.
 - ```` ``` ```` fences show as code blocks with a Copy button. A pressed Copy stays green with "Copied" until you reload the page.
 - Once you answer, a card moves to Working and shows only its summary.
-- If the workspace chip you last picked has no cards left, the page shows All workspaces.
+- If the workspace chip you last picked has no cards left, the page shows all.
 
 ### Decision pages
 

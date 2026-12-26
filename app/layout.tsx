@@ -3,7 +3,7 @@ import "./odd-humans.css"; // a copy of oh-brand/tokens/odd-humans.css, with the
 import "./globals.css";
 import { Shell } from "./notices";
 
-export const metadata: Metadata = { title: "Scylla Cave" };
+export const metadata: Metadata = { title: "Scylla" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 // before the first paint, so a saved theme doesn't flash and the notifications panel doesn't jump

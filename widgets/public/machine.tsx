@@ -120,7 +120,7 @@ function usage(m: Measure) {
   };
 }
 
-export const Cpu = usage("cpu");
-export const Memory = usage("mem");
-export const Disk = usage("disk");
-export const Network = usage("net");
+export const Cpu = Object.assign(usage("cpu"), { id: "cpu", title: "CPU", span: 2 });
+export const Memory = Object.assign(usage("mem"), { id: "memory", title: "Memory", span: 2 });
+export const Disk = Object.assign(usage("disk"), { id: "disk", title: "Disk", span: 2 });
+export const Network = Object.assign(usage("net"), { id: "network", title: "Network", span: 2 });

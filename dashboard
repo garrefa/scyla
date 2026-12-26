@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scylla Cave CLI: each Claude session keeps one card; the owner answers on the website.
+"""Scylla CLI: each Claude session keeps one card; the owner answers on the website.
 
   dashboard set <session> --title T --status waiting|working|done [--issue ODD-1] [--link "Label=url"]...
                 [--sub "name:status:note"]... [--workspace W]
@@ -467,7 +467,7 @@ def cmd_wait(a):
             sys.exit("the session that started this wait has ended; not taking its answer")
         text = take_answer(a.session)
         if text is not None:
-            print("The owner typed this answer on Scylla Cave:\n")
+            print("The owner typed this answer on Scylla:\n")
             print(text)
             return
         time.sleep(a.every)

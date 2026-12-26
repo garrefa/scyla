@@ -13,3 +13,6 @@ pr-metrics/
 design/
 # your own top-row widgets; widgets/public/ is shared
 widgets/personal/
+# your own header buttons, and the list next.config.ts makes from menu/; menu/public/ is shared
+menu/personal/
+menu/items.ts

@@ -5,6 +5,7 @@ import STEPS from "../../lib/steps.json";
 import { copyText } from "../../lib/copy";
 import { appOf } from "../../lib/links";
 import { Icon, Nav, ThemeSwitch } from "../parts";
+import { menu } from "../../menu/items";
 
 const steps = STEPS as StepInfo[];
 const stepOf = (id: string) => steps.find((s) => s.id === id);
@@ -629,8 +630,8 @@ export default function Flow() {
   return (
     <>
       <header className="top">
-        <a className="brand" href="/">Scylla Cave</a>
-        <Nav page="flow" />
+        <a className="brand" href="/"><img className="logo" src="/brand/header.png" alt="Scylla" width={76} height={44} /></a>
+        <Nav menu={menu} />
         <span className={`status ${!state ? "" : state.failed ? "lost" : state.at ? "live" : ""}`} role="status"><i aria-hidden="true" />{state_}</span>
         <ThemeSwitch />
       </header>

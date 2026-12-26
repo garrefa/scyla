@@ -7,20 +7,20 @@ import { NUDGE, answerText, isSet, questionsOf, type Draft } from "../lib/questi
 import { ago, isAnswered } from "../lib/notices";
 import type { Card } from "../lib/store";
 import { useFeed } from "./notices";
-import { CardModal, HoldReset, ProcView } from "./cardparts";
-import { widgets } from "../widgets";
+import { CardModal, HoldButton, ProcView } from "./cardparts";
+import { WidgetGrid } from "./widgetgrid";
+import { menu } from "../menu/items";
 import { Background, Blocks, Commands, Context, CopyScope, Icon, Nav, Questions, Rich, ThemeSwitch, selecting } from "./parts";
 
 type Col = "waiting" | "working" | "done";
 const COLS: { id: Col; title: string; empty: string }[] = [
   { id: "working", title: "Working", empty: "No session is working." },
   { id: "waiting", title: "Needs you", empty: "" },
-  { id: "done", title: "Done or ready", empty: "Nothing finished yet." },
+  { id: "done", title: "Done", empty: "Nothing finished yet." },
 ];
 const KEY = "dashboard-key";
 const WS = "dashboard-workspace";
 const DRAFTS = "dashboard-drafts";
-const HIDE_SESSIONS = "dashboard-hide-sessions";
 // drafts belong to a question's text, so a rewritten card never shows an answer to another question
 const draftKey = (session: string, question: string) => `${session}|${question}`;
 
@@ -48,9 +48,10 @@ function href(url: string): string | null {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function Page() {
-  const { cards, loaded, live } = useFeed();
+  const { cards: feed, loaded, live } = useFeed();
   const [target, setTarget] = useState(""); // the card a notification points at, until it's open and in view
   const [key, setKey] = useState("");
+  const [editing, setEditing] = useState(false);
   const [ws, setWs] = useState("all");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [sending, setSending] = useState<Record<string, boolean>>({});
@@ -59,7 +60,8 @@ export default function Page() {
   const [prs, setPrs] = useState<Record<string, PrState>>({});
   const [alerts, setAlerts] = useState<Record<string, string[]>>({}); // why a card's work is stuck
   const [info, setInfo] = useState<Record<string, Info>>({}); // what each card's session is doing
-  const [doneN, setDoneN] = useState<number | null>(null); // finished since the last reset
+  // a card files under its session's repository when that is known, else under the workspace it was saved with
+  const cards = useMemo(() => feed.map((c) => (info[c.session]?.project ? { ...c, workspace: info[c.session].project! } : c)), [feed, info]);
   const [expanded, setExpanded] = useState<Record<string, string | null>>({}); // the column and version a card was opened in; a move or a rewrite closes it
   const docDialog = useRef<HTMLDialogElement>(null);
   const docFrame = useRef<HTMLIFrameElement>(null);
@@ -92,26 +94,6 @@ export default function Page() {
     };
   }, []);
 
-  // Claude and Codex sessions active in the last 7 days: every minute
-  const [sessions, setSessions] = useState<{ id: string; title: string; lastActive: number }[]>([]);
-  const [hideSessions, setHideSessions] = useState(false); // remembered per browser
-  useEffect(() => setHideSessions(localStorage.getItem(HIDE_SESSIONS) === "1"), []);
-  const toggleSessions = () => {
-    localStorage.setItem(HIDE_SESSIONS, hideSessions ? "0" : "1");
-    setHideSessions(!hideSessions);
-  };
-  useEffect(() => {
-    if (!key) return;
-    const load = () => fetch("/api/sessions", { headers: { "X-Dashboard-Key": key } }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setSessions(d.sessions)).catch(() => {});
-    load();
-    const t = setInterval(load, 60_000);
-    return () => clearInterval(t);
-  }, [key]);
-
-  // done count: rechecked whenever cards change (a dismiss changes them too)
-  useEffect(() => {
-    fetch("/api/done").then((r) => r.json()).then((d) => setDoneN(d.count)).catch(() => {});
-  }, [cards]);
 
   // release tags: checked after cards change and every minute (the server caches GitLab answers)
   const prKey = cards.flatMap((c) => (c.links ?? []).map((l) => l.url)).join(" ");
@@ -166,7 +148,7 @@ export default function Page() {
   const waitingAll = cards.filter((c) => col(c) === "waiting").length;
 
   useEffect(() => {
-    document.title = (waitingAll ? `(${waitingAll}) ` : "") + "Scylla Cave";
+    document.title = (waitingAll ? `(${waitingAll}) ` : "") + "Scylla";
   }, [waitingAll]);
 
   function pick(w: string) {
@@ -211,13 +193,9 @@ export default function Page() {
     setErrors((x) => ({ ...x, [session]: "" }));
     const r = await fetch(`/api/dismiss/${session}`, { method: "POST", headers: { "X-Dashboard-Key": key } }).catch(() => null);
     if (!r?.ok) setErrors((x) => ({ ...x, [session]: r?.status === 403 ? "Wrong or missing key." : "Could not dismiss." }));
-  }
-
-  async function resetDone() {
-    const r = await fetch("/api/done", { method: "POST", headers: { "X-Dashboard-Key": key } }).catch(() => null);
-    if (r?.ok) setDoneN((await r.json()).count);
     return !!r?.ok;
   }
+  const dismissAll = async (sessions: string[]) => (await Promise.all(sessions.map(dismiss))).every(Boolean);
 
   const docPrompt = () => (docFrame.current?.contentDocument?.getElementById("page-prompt") as HTMLTextAreaElement | null)?.value.trim() ?? "";
   const docAnswered = (text: string) => /^ {3}Answer: (?!No answer yet\.$)/m.test(text);
@@ -246,8 +224,8 @@ export default function Page() {
   return (
     <>
       <header className="top">
-        <h1 className="brand"><a href="/" aria-current="page">Scylla Cave</a></h1>
-        <Nav page="cards" />
+        <h1 className="brand"><a href="/" aria-current="page"><img className="logo" src="/brand/header.png" alt="Scylla" width={76} height={44} /></a></h1>
+        <Nav menu={menu} />
         <span className={`status ${live}`} role="status">
           <i aria-hidden="true" />
           {live === "live" ? "Live" : live === "lost" ? "Reconnecting…" : "Connecting…"}
@@ -272,32 +250,19 @@ export default function Page() {
       </dialog>
 
       <main className="page">
-        {widgets.length > 0 && (
-          <div className="stats">
-            {widgets.map((W, i) => (
-              <W key={i} apiKey={key} workspace={ws} cards={cards} />
-            ))}
-          </div>
-        )}
-        {key && sessions.length > 0 && !hideSessions && (
-          <section id="sessions-row" className="stats sessions" aria-label="Claude and Codex sessions active in the last 7 days">
-            {sessions.map((s) => (
-              <div key={s.id} className="stat" title={`${appOf(s.id)?.name ?? "Claude"} · ${new Date(s.lastActive).toLocaleString()}`}>{s.title}</div>
-            ))}
-          </section>
-        )}
+        <WidgetGrid apiKey={key} workspace={ws} cards={cards} editing={!!key && editing} />
         <div className="tools">
           <nav className="filters" aria-label="Workspace">
             {[["all", waitingAll] as [string, number], ...workspaces].map(([w, n]) => (
               <button key={w} className="chip" aria-pressed={ws === w} onClick={() => pick(w)}>
-                {w === "all" ? "All workspaces" : w}
+                {w}
                 {n > 0 && <span aria-label={`${n} need you`}>{n}</span>}
               </button>
             ))}
           </nav>
-          {key && sessions.length > 0 && (
-            <button className="chip" aria-expanded={!hideSessions} aria-controls="sessions-row" onClick={toggleSessions}>
-              {hideSessions ? "Show sessions" : "Hide sessions"}
+          {key && (
+            <button className="chip" aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
+              <Icon name={editing ? "check" : "pencil"} /> {editing ? "Done editing" : "Edit widgets"}
             </button>
           )}
         </div>
@@ -312,9 +277,9 @@ export default function Page() {
           <section key={cl.id} aria-labelledby={`h-${cl.id}`}>
             <h2 id={`h-${cl.id}`}>
               {cl.title} <em className={`tag${cl.id === "waiting" && by("waiting").length ? " human" : ""}`}>{by(cl.id).length}</em>
-              {cl.id === "done" && doneN !== null && (
-                <span className="donecount" title="Tasks finished since the last reset, dismissed ones included">
-                  {key ? <HoldReset count={doneN} action={resetDone} /> : `${doneN} done`}
+              {cl.id === "done" && key && by("done").length > 0 && (
+                <span className="donecount">
+                  <HoldButton label="Dismiss" title="Hold to dismiss every card in this column. Let go to cancel." busy="Dismissing…" done="Cards dismissed." failed="Not all dismissed. Try again." action={() => dismissAll(by("done").map((c) => c.session))} />
                 </span>
               )}
             </h2>
@@ -343,6 +308,7 @@ export default function Page() {
                 const submit = () => ready && send(c.session, answerText(c.title ?? "", asking ? qs : [], mine));
                 const who = c.app?.title || c.session;
                 const si = info[c.session];
+                const idle = st === "working" && !!si && !si.working; // a static blue dot; working, subagents included, keeps the pulsing green one
                 const showProcs = st === "working" && !!key && !!c.app?.id;
                 return (
                   <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`}>
@@ -354,26 +320,28 @@ export default function Page() {
                       onClick={() => !selecting() && setExpanded((x) => ({ ...x, [c.session]: open ? null : version }))}
                     >
                       <span className="line">
-                        <span className={`dot ${st}`} aria-hidden="true" />
+                        <span className={`dot ${st}${idle ? " idle" : ""}`} aria-hidden="true" />
+                        {si && st === "working" && <span className="sr-only">{idle ? "Idle." : "Working."}</span>}
                         <span className="title">{st === "waiting" && c.needs ? c.needs : c.title || c.session}</span>
                         <Icon name="chevron" />
                       </span>
                       {st === "waiting" && c.needs && <span className="q">{c.title}</span>}
                       <span className="meta">
-                        {c.issue && <span>{c.issue}</span>}
                         <span>{c.workspace || "other"}</span>
                         {answered && !stuck && <span className="ok"><Icon name="check" />{picked ? "Answer received" : "Answered"}</span>}
                         {stuck && <span className="warn"><Icon name="warning" />Answer not picked up</span>}
                         {c.status === "waiting" && !answered && !listening && <span className="warn"><Icon name="warning" />Not listening</span>}
                         {asking && qs.length > 1 && <span>{ready ? `${qs.length - missing.length} of ${qs.length} answered` : `${qs.length} questions`}</span>}
                         {unreleased && <span>Unreleased</span>}
-                        {alerts[c.session]?.map((a) => <span key={a} className="warn"><Icon name="warning" />{a}</span>)}
-                        {si && (si.working ? <span className="ok"><Icon name="play" />Running</span> : <span className="idle"><Icon name="pause" />Idle</span>)}
                         {!!si?.sessions && <span>{plural(si.sessions, "session")}</span>}
                         {!!si?.agents && <span>{plural(si.agents, "agent")}</span>}
-                        {!!si?.prs && <span>{plural(si.prs, "PR")}</span>}
-                        <time dateTime={c.updated}>{ago(c.updated, now)}</time>
+                        {!!si?.prs && <span title={`${si.open} open of ${si.prs}`}>{si.open}/{plural(si.prs, "PR")}</span>}
                       </span>
+                      {!!alerts[c.session]?.length && (
+                        <span className="meta">
+                          {alerts[c.session].map((a) => <span key={a} className="warn"><Icon name="warning" />{a}</span>)}
+                        </span>
+                      )}
                     </button>
                     {st === "done" && key && (
                       <div className="row dismiss">

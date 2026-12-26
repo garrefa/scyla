@@ -17,5 +17,5 @@ export async function GET() {
   try {
     db = flowDb();
   } catch {} // no Flow database: no PR counts from session logs
-  return Response.json({ states, workspace: WORKSPACE, unreleased: list, stuck, info: sessionInfo(cards, db) }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ states, workspace: WORKSPACE, unreleased: list, stuck, info: sessionInfo(cards, db, undefined, undefined, undefined, states) }, { headers: { "Cache-Control": "no-store" } });
 }

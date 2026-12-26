@@ -1,5 +1,5 @@
 /* the usage widgets: CPU, memory, disk and network, each a box two columns wide with a small graph and its top 5 */
-.stat.machine { grid-column: span 2; justify-items: stretch; align-content: start; text-align: left; }
+.stat.machine { justify-items: stretch; align-content: start; text-align: left; }
 .mpanel { display: grid; gap: var(--oh-space-8); min-width: 0; }
 .mpanel h3 { display: flex; justify-content: space-between; gap: var(--oh-space-8); font: var(--oh-ui); font-weight: 600; }
 .mpanel h3 span, .stat.machine .mpanel li span { font: var(--oh-caption); letter-spacing: 0; text-transform: none; color: var(--oh-muted); font-variant-numeric: tabular-nums; }

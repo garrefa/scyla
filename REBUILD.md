@@ -1,4 +1,4 @@
-# Scylla Cave: rebuild guide
+# Scylla: rebuild guide
 
 How the dashboard in `/Users/garrefa/workspaces/dashboard` works, in enough detail to build it again. It describes the code as of 2026-12-20. The appendix copies the files that must match exactly. When this guide and the code disagree, the code is right.
 
@@ -127,7 +127,7 @@ lib/
   releases.ts           state of each linked PR
   release.ts            unreleased list; follow and start a release; job logs
   stuck.ts              stuck-work alerts
-  sessioninfo.ts        each card's session: running or idle, sessions and subagents it started, its PRs
+  sessioninfo.ts        each card's session: working or idle, sessions and subagents it started, its PRs, its project
   procs.ts              the processes a session runs now, and the machine widget's samples
   steps.json            the 23 steps of the agentic flow, shared with the command
   flow.sql              the tables of data/flow.db, shared with the command
@@ -169,7 +169,7 @@ Fields the session sends:
 | Field | Type | Meaning |
 |---|---|---|
 | `title` | text | Starts with the issue code, such as `ODD-415: intake screen` |
-| `status` | `waiting`, `working` or `done` | Any other value lands in the Done or ready column |
+| `status` | `waiting`, `working` or `done` | Any other value lands in the Done column |
 | `issue` | text | Issue code |
 | `workspace` | text | Filter tag. See "Workspace" below |
 | `about` | text | The situation in plain words |
@@ -278,7 +278,7 @@ A save doesn't delete an older copy of the card in `data/dismissed/`.
 
 1. Stamps `listening` on the card.
 2. Looks for `data/answers/<session>.txt` every second.
-3. When it's there, moves it to `answers/done/`, stamps `picked`, prints `The owner typed this answer on Scylla Cave:` and the answer, and exits with code 0.
+3. When it's there, moves it to `answers/done/`, stamps `picked`, prints `The owner typed this answer on Scylla:` and the answer, and exits with code 0.
 4. Exits with an error if its parent process ends. An orphaned wait must never swallow an answer.
 
 The session runs it as a background command. Claude Code wakes the session when that command finishes, and that is the whole wake-up mechanism.
@@ -294,7 +294,7 @@ Each address is its own site for the browser, so the key must be opened once on 
 3. The card moves to **Working** at once, without waiting for the session. Its questions disappear.
 4. `dashboard wait` takes the answer and stamps `picked`. The card says **Answer received**.
 5. The session saves a new version: `working`, `done` or another question.
-6. The owner dismisses a finished card. If the session saves it again, it comes back.
+6. The owner dismisses a finished card. If the session saves it again, it comes back. Cards whose Claude app session is archived are dismissed by the server at start and every 10 minutes, whatever their status (`dismissArchived` in `lib/sessions.ts`).
 
 The page works these out from the times:
 
@@ -309,7 +309,7 @@ The page works these out from the times:
 |---|---|
 | Needs you | `waiting`, not answered |
 | Working | `working`, and `waiting` cards that are answered |
-| Done or ready | Everything else |
+| Done | Everything else |
 
 ## 8. HTTP API
 
@@ -323,8 +323,10 @@ Every response has `Cache-Control: no-store`. "Key" means the `X-Dashboard-Key` 
 | `POST /api/dismiss/<session>` | Yes | Moves the card to `dismissed/`. 404 unknown session, 409 for a waiting or working card |
 | `GET /api/done` | No | `count` and `since` |
 | `POST /api/done` | Yes | Resets the count |
-| `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown), `stuck` (reasons by session) and `info` (`{ working, sessions, agents, prs }` by card, for cards that name their session) |
+| `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown), `stuck` (reasons by session) and `info` (`{ working, sessions, agents, prs, open, project }` by card, for cards that name their session) |
 | `GET /api/procs/<card>` | Yes | `procs`: what the card's session runs now (see "Process view") |
+| `GET /api/layout` | No | The widget grid's saved layout: `{ items }`, an ordered list of `{ id, span, hidden? }`, or `null` before the first save |
+| `POST /api/layout` | Yes | Saves `{ items }` to `data/layout.json` after `validLayout` (`lib/layout.ts`): at most 100 items, ids like card names, `span` rounded and kept to 1–6, `hidden` a boolean; 400 otherwise |
 | `GET /api/machine` | Yes | The machine widget: `times`, `cores`, `memTotal`, and the sessions' `totals` and `top` 5 for `cpu`, `mem`, `disk` and `net` (see "Usage widgets") |
 | `GET /api/release` | Yes | `repo`, `ref`, `run` and `jobs`. 502 when GitLab fails |
 | `POST /api/release` | Yes | Starts a release: 202. 409 when one is queued or running, 502 when GitLab fails |
@@ -356,7 +358,7 @@ One page, in this order: bar, boxes (CPU, Memory, Disk, Network, Costs, Deploys)
 
 ### Bar
 
-The name "Scylla Cave" (the page's `h1`, and the link to the cards page from every page), a link to Flow, the connection state and the light/dark switch. There is deliberately no headline such as "Nothing needs you": the column headings already count the cards. The browser tab reads `(2) Scylla Cave` when two cards need the owner, counted across all workspaces.
+The logo with its name (the page's `h1`, an image with the alt text "Scylla", and the link to the cards page from every page; `header.png`, the blackletter SCYLLA cropped from `blackletter-white-full.webp`, 44 px tall, one-colour art that CSS tints black on the light theme and white on the dark one), the menu buttons (one numbered folder each in `menu/public/` or the gitignored `menu/personal/`, ordered by the number; `next.config.ts` lists them in the gitignored `menu/items.ts`; see `menu/README.md`), the connection state and the light/dark switch. The owner's personal buttons are `1-flow` (**Flow**, marked current on the Flow page), `2-unreleased` (**Unreleased** with a counter of merged, unreleased PRs from every workspace, which opens their list) and `3-deploys` (**Deploys** with a rocket icon; opens the deploys page in its own window). A fresh clone has no menu buttons. There is deliberately no headline such as "Nothing needs you": the column headings already count the cards. The browser tab reads `(2) Scylla` when two cards need the owner, counted across all workspaces.
 
 ### Notifications
 
@@ -380,7 +382,7 @@ Deploys can't be an embedded window. The status page sends `frame-ancestors 'non
 
 ### Workspace filter
 
-Pills for **All workspaces** and each workspace found on a card, each with its number of waiting cards when there are any. A card without a workspace counts as `other`. The choice is kept in the browser. `?workspace=<name>` in the address wins over the kept choice. When the chosen workspace has no cards once the cards load, the page shows All instead (the kept choice stays, so it comes back if that workspace gets cards again); otherwise every card would be hidden and the pill to clear it would be gone.
+Pills for **all** (lowercase) and each workspace found on a card, each with its number of waiting cards when there are any. A card without a workspace counts as `other`. The choice is kept in the browser. `?workspace=<name>` in the address wins over the kept choice. When the chosen workspace has no cards once the cards load, the page shows All instead (the kept choice stays, so it comes back if that workspace gets cards again); otherwise every card would be hidden and the pill to clear it would be gone.
 
 The filter applies to the columns and to Unreleased. Unreleased shows its list for All and for the release repository's own workspace, and 0 for any other.
 
@@ -390,15 +392,20 @@ The filter applies to the columns and to Unreleased. Unreleased shows its list f
 
 ### Columns
 
-The columns are Working, Needs you, then Done or ready. Cards are sorted by `updated`, newest first. Empty columns say "No session is working." or "Nothing finished yet."; an empty Needs you column says nothing. Grey placeholders show while loading.
+The columns are Working, Needs you, then Done. Cards are sorted by `updated`, newest first. Empty columns say "No session is working." or "Nothing finished yet." (in Done, "All finished cards are dismissed." when its counter is above zero); an empty Needs you column says nothing. Grey placeholders show while loading.
 
-The **Done or ready** header also has:
+The **Done** header also has:
 
-- **N done**: sessions with a `done` card saved since the last reset, dismissed ones included. Each session counts once. With the key it is a hold-to-confirm button (APP-GUIDE "Hold-to-confirm button", `HoldReset` in `app/cardparts.tsx`): held for 1.5 seconds, mouse, touch, Space or Enter, it fills from the left and then sets the count to zero. Letting go earlier cancels. A status line tells screen readers each step.
+- Done's counter is not the cards in the column but the sessions with a `done` card saved since the last reset, dismissed ones included. Each session counts once. `POST /api/done` resets it; the page has no button for that.
+- **Dismiss**, at the end of Done's heading, with the key and only while the column has cards: a hold-to-confirm button (APP-GUIDE "Hold-to-confirm button", `HoldButton` in `app/cardparts.tsx`). Held for 1.5 seconds, mouse, touch, Space or Enter, it fills from the left and then dismisses every card the column shows (the workspace filter applies). Letting go earlier cancels. A status line tells screen readers each step.
+
+### Widget grid
+
+The top row is a grid (`app/widgetgrid.tsx`, columns at least 11rem wide, as many as fit). Each widget sits in a cell whose width is its span in columns (1 to 6); a widget that shows nothing takes no place. Narrower screens cap the width: 3 columns under 1100 px, 2 under 768 px, the full row under 480 px. The layout lives on the server in `data/layout.json`, so every device shows the same row; the row waits for it before it draws, so it never jumps from the default order. **Edit widgets**, at the right above the grid and shown only with the key, turns on edit mode: each widget gets a dashed outline and a bar with its title and buttons to move it earlier or later, make it narrower or wider, and remove it (hidden, not deleted). It can also be dragged onto another widget to take that place; the target shows a full ultraviolet outline and tint. Widgets don't react to clicks while editing. A bar above the grid lists the hidden widgets as **+ name** chips that bring them back at the end, and **Reset layout** goes back to each widget's default order and width. Every change saves at once; a failed save says so in that bar. A widget the saved layout doesn't name (a new one) shows at the end; ids that no longer exist drop. Height is not adjustable: each widget's content sets it.
 
 ### Usage widgets
 
-The top row starts with four shared widgets (`widgets/public/machine.tsx`), each two columns wide and shown with the key. They show the Claude and Codex sessions that use the most of this Mac, one box per measure: CPU (percent of the whole Mac), memory (footprint), disk and network (bytes per second, read plus written, in plus out). Each graph draws the five biggest sessions of that measure now, one line each in `--oh-graph-1` to `--oh-graph-5`, with a key below in the same order that names each session and gives its number now (the table view the brand asks for). The number beside each title is all sessions together; for memory, out of the Mac's total. CPU numbers, the total and each session's, are a share of the whole Mac (the `ps` percentage, which counts against one core, divided by the number of cores), so the five add up to at most the total. Beside each share is the number of cores it keeps busy (100% of one core is 1 core), and the heading says how many of the Mac's cores all sessions keep busy. macOS does not say which core a process runs on, so this is a count, not a list of cores. The four boxes share one request to `GET /api/machine` every 3 seconds. Clicking a session opens it in Claude or Codex (`appOf` in `lib/links.ts`). Until the first answer each box shows a skeleton in its own shape (APP-GUIDE "Loading skeleton": `.bone` blocks in `app/globals.css`, shown after 300 ms so fast loads do not flash); Costs and the unreleased count use the same blocks while they load.
+The top row starts with four shared widgets (`widgets/public/machine.tsx`), each two columns wide by default and shown with the key. They show the Claude and Codex sessions that use the most of this Mac, one box per measure: CPU (percent of the whole Mac), memory (footprint), disk and network (bytes per second, read plus written, in plus out). Each graph draws the five biggest sessions of that measure now, one line each in `--oh-graph-1` to `--oh-graph-5`, with a key below in the same order that names each session and gives its number now (the table view the brand asks for). The number beside each title is all sessions together; for memory, out of the Mac's total. CPU numbers, the total and each session's, are a share of the whole Mac (the `ps` percentage, which counts against one core, divided by the number of cores), so the five add up to at most the total. Beside each share is the number of cores it keeps busy (100% of one core is 1 core), and the heading says how many of the Mac's cores all sessions keep busy. macOS does not say which core a process runs on, so this is a count, not a list of cores. The four boxes share one request to `GET /api/machine` every 3 seconds. Clicking a session opens it in Claude or Codex (`appOf` in `lib/links.ts`). Until the first answer each box shows a skeleton in its own shape (APP-GUIDE "Loading skeleton": `.bone` blocks in `app/globals.css`, shown after 300 ms so fast loads do not flash); Costs and the unreleased count use the same blocks while they load.
 
 `machine()` in `lib/procs.ts` measures every process the same way as the process view, at most every 2 seconds however many pages ask. Each process belongs to the session whose id is in its environment (`CLAUDE_CODE_HOST_SESSION_ID`, or `CODEX_THREAD_ID` for Codex), else to its parent's session; processes of no session are left out. Session titles come from `recentSessions()`. It keeps 3 minutes of samples in memory, so the history starts when a page first asks after a restart. Disk and network are the change since the previous sample; a process seen for the first time has none. Only session ids and titles leave the server, no command lines and nothing else of the environment.
 
@@ -414,10 +421,12 @@ The whole head is one button. On an open card its text, the option buttons and t
 
 - a status dot, the title (at most two lines) and an arrow
 - for a waiting card, the question (`needs`) as the title, with the card's title under it
-- a line of small facts split by middle dots: issue, workspace, then any of **Answered** or **Answer received**, **Answer not picked up**, **Not listening**, `3 questions` or `2 of 3 answered`, **Unreleased**, stuck-work reasons, the session's state (**Running** with a play icon, or **Idle** with a pause icon), the counts `2 sessions`, `3 agents` and `1 PR` when above zero, and the age
-- in Done or ready, with the key, a **Dismiss** button under the head, open or closed
+- a status dot before the title: red in Needs you, grey in Done; in Working, pulsing green while the session, a subagent or a session it started works, and static blue (`--oh-info`) when all of them are idle, with the state in words for screen readers
+- a line of small facts split by middle dots: the project, then any of **Answered** or **Answer received**, **Answer not picked up**, **Not listening**, `3 questions` or `2 of 3 answered`, **Unreleased**, and the counts `2 sessions`, `3 agents` and `2/5 PRs` (open of total; `0/5 PRs` when none is open) when above zero. The card shows no age.
+- stuck-work reasons (such as `Session idle 20 min`), in warning colour on a line of their own at the bottom of the head
+- in Done, with the key, a **Dismiss** button under the head, open or closed
 
-**Unreleased** appears only in Done or ready, when a linked PR is merged but not released. A card whose answer isn't picked up gets a red outline and shakes every 2 seconds (no shake when the system asks for less motion).
+**Unreleased** appears only in Done, when a linked PR is merged but not released. A card whose answer isn't picked up gets a red outline and shakes every 2 seconds (no shake when the system asks for less motion).
 
 Ages read `now`, `5 min ago`, `3 h ago` (up to 48 hours) or `4 d ago`.
 
@@ -605,7 +614,7 @@ Start: `POST projects/<project>/pipeline?ref=stage`, refused while the newest `r
 
 `/api/releases` also returns reasons that a card's work has stopped. They show in the card's line of facts with a warning icon.
 
-It also returns `info`, what each card's session is doing (`lib/sessioninfo.ts`). A Claude session is **Running** while its app record has `turnOpenAt` (the app sets it when a turn starts and drops it when the turn ends); a Codex thread is **Running** when it or a thread it spawned wrote in the last 2 minutes, since Codex records no open turn. `sessions` counts the app records whose `spawnedFrom.sessionId` is this session, archived ones included. `agents` counts the `subagents/agent-*.jsonl` logs of its transcript, or for Codex the threads it spawned. `prs` counts distinct merge requests: those whose branch the session pushed (from `flow.db`) and those the card links.
+It also returns `info`, what each card's session is doing (`lib/sessioninfo.ts`). A Claude session is working while its app record has `turnOpenAt` (the app sets it when a turn starts and drops it when the turn ends), while a session it started has one, or while one of its subagent logs was written in the last 2 minutes (a background subagent runs on after its parent's turn ends). A Codex thread is working when it or a thread it spawned wrote in the last 2 minutes, since Codex records no open turn. `project` is the repository the session runs in, by folder name: from the app record's `originCwd` (else `cwd`), or the Codex thread's `cwd`, walking up to the folder with `.git`; a worktree's `.git` file names its main repository. A Claude session outside any repository (a coordinator) takes the repository most of the sessions it started run in. Otherwise `project` is null. The page files the card under `project` when it is known, else under the card's saved `workspace`, for the workspace chips too. Both counts show only what is still active. `sessions` counts the app records whose `spawnedFrom.sessionId` is this session and that are not archived. `agents` counts the `subagents/agent-*.jsonl` logs of its transcript written in the last 2 minutes, or for Codex the unarchived threads it spawned whose row or log moved in the last 2 minutes. `prs` counts distinct merge requests: those whose branch the session pushed (from `flow.db`) and those the card links. `open` counts the open ones among them: GitLab's state where the card links the PR and GitLab answered (the same `states` the link tags use), else `flow.db`'s `pr.state` (`opened`, drafts included). A PR in neither, or with an unknown state, doesn't count as open.
 
 | Reason | Rule |
 |---|---|
@@ -703,8 +712,9 @@ The build folder is shared with the live copy, so restart the live one after bui
 | `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
 | `test/releases.test.mjs` (4) | Each merge request state |
 | `test/procs.test.mjs` (4) | Secrets out of command lines, finding a session's processes, their numbers, the machine widget's rates, sessions and top 5 |
-| `test/sessioninfo.test.mjs` (1) | Running or idle, started sessions, subagents and PRs of Claude and Codex sessions |
+| `test/sessioninfo.test.mjs` (1) | Working or idle (subagents and started sessions included), active started sessions (archived ones left out), active subagents (finished ones left out), PRs and open PRs (open, merged, draft, linked only, unknown state) and project of Claude and Codex sessions |
 | `test/stuck.test.mjs` (4) | Merge request problems, idle sessions, last activity of a Claude session and a Codex thread |
+| `test/menu.test.mjs` (1) | Header buttons: numbered folders from `menu/public/` and `menu/personal/` in order, folders without a number or `index.tsx` skipped |
 | `test/links.test.mjs` (2) | `PR#<number>` names; the app and link of a session id |
 | `test/blocks.test.mjs` (2) | Code fences, unclosed and empty fences, other blocks |
 | `test/copy.test.mjs` (1) | A copied check belongs to one version of a card |
@@ -783,7 +793,7 @@ Copied from the live folder. Change the paths and the launchd name for another m
 
 ````json
 {
-  "name": "scylla-cave",
+  "name": "scylla",
   "private": true,
   "type": "module",
   "scripts": {
@@ -868,6 +878,7 @@ export default config;
 import { createServer } from "node:http";
 import os from "node:os";
 import next from "next";
+import { dismissArchived } from "./lib/sessions.ts";
 
 const binds = (process.env.DASHBOARD_BIND || "").split(",").map((s) => s.trim()).filter(Boolean);
 const port = Number(process.env.DASHBOARD_PORT ?? 8792);
@@ -892,6 +903,11 @@ for (const b of binds) {
 const update = () => fetch(`http://${binds[0]}:${port}/api/flow`).then((r) => r.body?.cancel()).catch((e) => console.error(`flow: ${e.message}`));
 if (port) setTimeout(update, 5000).unref();
 if (port) setInterval(update, 3_600_000).unref();
+
+// A session can be archived without finishing its card; nobody would update that card again.
+const sweep = () => dismissArchived().forEach((c) => console.log(`dismissed ${c.session} (${c.status}): its session is archived`));
+if (port) sweep();
+if (port) setInterval(sweep, 600_000).unref();
 
 // The local network address changes now and then; exit when one disappears so launchd restarts us on the new one.
 const up = () => new Set(Object.values(os.networkInterfaces()).flat().map((i) => i.address));
@@ -1249,7 +1265,7 @@ import "./odd-humans.css"; // a copy of oh-brand/tokens/odd-humans.css, with the
 import "./globals.css";
 import { Shell } from "./notices";
 
-export const metadata: Metadata = { title: "Scylla Cave" };
+export const metadata: Metadata = { title: "Scylla" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 // before the first paint, so a saved theme doesn't flash and the notifications panel doesn't jump
@@ -1389,7 +1405,7 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .text { max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-8); }
 .label { font: var(--oh-ui); color: var(--oh-muted); }
-.quote { max-width: 68ch; padding: var(--oh-space-14) var(--oh-space-16) var(--oh-space-14) var(--oh-space-20); border-radius: var(--oh-radius-large); background: var(--oh-bg); box-shadow: inset 3px 0 0 var(--oh-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.quote { max-width: 68ch; padding: 2px 0 2px var(--oh-space-16); border-left: 3px solid var(--oh-muted); border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .small { font: var(--oh-ui); font-weight: 400; color: var(--oh-muted); }
 .blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-12); max-width: 68ch; overflow-wrap: anywhere; }
@@ -1403,7 +1419,6 @@ table { width: 100%; border-collapse: collapse; font: var(--oh-ui); font-weight:
 :is(th, td) { padding: var(--oh-space-8) var(--oh-space-12) var(--oh-space-8) 0; border-bottom: 1px solid var(--oh-line); text-align: left; vertical-align: top; }
 th { font-weight: 600; color: var(--oh-muted); }
 :is(th, td).right { text-align: right; font-variant-numeric: tabular-nums; }
-.fold-body .quote { background: var(--oh-surface); }
 
 /* several questions in one card: numbered sections split by lines, each with its own answer */
 .questions > li { border-top: 1px solid var(--oh-line); }
@@ -1685,3 +1700,7 @@ button.pick { cursor: pointer; }
   "links": [{ "label": "PR", "url": "https://github.com/area51/oh-vekt0r/pull/322" }]
 }
 ````
+
+## Brand assets
+
+`public/brand/` holds the logo as delivered: `symbol.webp` (three heads in a cave), `monogram.webp` (SC in a cave) and the two lockups (`lockup-dark-full.webp` with light text for dark backgrounds, `lockup-light-full.webp` with dark text), plus cropped PNG lockups for the README and the header. `monogram-letters.webp` is the SC letters alone, and `hydra.webp` the purple three-headed hydra alone, both on a clear background. The tab icons are the S alone, cut from `lockup-scylla-purple-full.webp` and padded to a square on a clear background (`favicon-s.png`): `app/favicon.ico` (16, 32 and 48 px PNGs), `app/icon.png` (512 px) and `app/apple-icon.png` (180 px), which Next.js links on its own.

@@ -1,4 +1,5 @@
 "use client";
+import type { MenuItem } from "../menu/types";
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { copyMark, copyText, markCopied, wasCopied } from "../lib/copy";
 import { groupLines } from "../lib/blocks";
@@ -10,6 +11,7 @@ const ICONS = {
   chevron: "m6 9 6 6 6-6",
   check: "M20 6 9 17l-5-5",
   x: "M18 6 6 18M6 6l12 12",
+  rocket: "M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09zM12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2zM9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5",
   copy: "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2",
   warning: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4m0 4h.01",
   circle: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20",
@@ -24,6 +26,13 @@ const ICONS = {
   play: "M7 4.500v15a1 1 0 0 0 1.500.860l12.500-7.500a1 1 0 0 0 0-1.720L8.500 3.640A1 1 0 0 0 7 4.500z",
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2m0 16v2M4.900 4.900l1.400 1.400m11.400 11.400 1.400 1.400M2 12h2m16 0h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400",
   moon: "M20.500 14.500A8.500 8.500 0 0 1 9.500 3.500a8.500 8.500 0 1 0 11 11z",
+  plus: "M5 12h14M12 5v14",
+  minus: "M5 12h14",
+  left: "m12 19-7-7 7-7M19 12H5",
+  right: "M5 12h14m-7-7 7 7-7 7",
+  grip: "M9 4.500a.500.500 0 1 0 0 1 .500.500 0 0 0 0-1M9 11.500a.500.500 0 1 0 0 1 .500.500 0 0 0 0-1M9 18.500a.500.500 0 1 0 0 1 .500.500 0 0 0 0-1M15 4.500a.500.500 0 1 0 0 1 .500.500 0 0 0 0-1M15 11.500a.500.500 0 1 0 0 1 .500.500 0 0 0 0-1M15 18.500a.500.500 0 1 0 0 1 .500.500 0 0 0 0-1",
+  undo: "M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5",
+  pencil: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.500.830l-1.321 4.352a.500.500 0 0 0 .623.622l4.353-1.320a2 2 0 0 0 .830-.497zM15 5l4 4",
 };
 
 
@@ -397,10 +406,12 @@ export function Background({ b }: { b: NonNullable<Card["background"]> }) {
   );
 }
 
-export function Nav({ page }: { page: "cards" | "flow" }) {
+// menu: the buttons from menu/items.ts, passed in by the page (importing them here would loop: they import Icon from this file)
+export function Nav({ menu }: { menu: MenuItem[] }) {
+  if (!menu.length) return <span className="nav" />; // keeps the status and theme switch on the right
   return (
     <nav className="nav" aria-label="Pages">
-      <a href="/flow" aria-current={page === "flow" ? "page" : undefined}>Flow</a>
+      {menu.map(({ id, Button }) => <Button key={id} />)}
     </nav>
   );
 }

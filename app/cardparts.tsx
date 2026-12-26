@@ -95,7 +95,8 @@ export function ProcView({ session, apiKey }: { session: string; apiKey: string 
 }
 
 /** The done count, as a hold-to-confirm button (APP-GUIDE "Hold-to-confirm button"): held for `time`, it resets the count. */
-export function HoldReset({ count, time = 1500, action }: { count: number; time?: number; action: () => Promise<boolean> }) {
+type HoldProps = { label: string; title: string; busy: string; done: string; failed: string; time?: number; action: () => Promise<boolean> };
+export function HoldButton({ label, title, busy, done, failed, time = 1500, action }: HoldProps) {
   const [state, setState] = useState<"idle" | "holding" | "busy">("idle");
   const [said, setSaid] = useState("");
   const timer = useRef(0);
@@ -107,10 +108,10 @@ export function HoldReset({ count, time = 1500, action }: { count: number; time?
     timer.current = window.setTimeout(async () => {
       timer.current = 0;
       setState("busy");
-      setSaid("Resetting…");
+      setSaid(busy);
       const ok = await action().catch(() => false);
       setState("idle");
-      setSaid(ok ? "Done count reset." : "Not reset. Try again.");
+      setSaid(ok ? done : failed);
     }, time);
     return true;
   };
@@ -119,7 +120,7 @@ export function HoldReset({ count, time = 1500, action }: { count: number; time?
     clearTimeout(timer.current);
     timer.current = 0;
     setState("idle");
-    setSaid("Not reset. Hold the button until it fills.");
+    setSaid("Cancelled. Hold the button until it fills.");
   };
   const isKey = (e: KeyboardEvent) => e.key === " " || e.key === "Enter";
   return (
@@ -132,7 +133,7 @@ export function HoldReset({ count, time = 1500, action }: { count: number; time?
         aria-busy={state === "busy" || undefined}
         aria-disabled={state === "busy" || undefined}
         aria-describedby="hold-reset-note hold-reset-status"
-        title="Hold to reset the done count. Let go to cancel."
+        title={title}
         onPointerDown={(e: PointerEvent<HTMLButtonElement>) => e.button === 0 && start() && e.currentTarget.setPointerCapture(e.pointerId)}
         onPointerUp={stop}
         onPointerCancel={stop}
@@ -154,12 +155,12 @@ export function HoldReset({ count, time = 1500, action }: { count: number; time?
         <span className="hold-label">
           {state === "busy" ? (
             <>
-              <svg data-slot="spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg> Resetting…
+              <svg data-slot="spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg> {busy}
             </>
-          ) : state === "holding" ? "Keep holding…" : `${count} done`}
+          ) : state === "holding" ? "Keep holding…" : label}
         </span>
       </button>
-      <span className="sr-only" id="hold-reset-note">Hold to reset the done count. Let go to cancel.</span>
+      <span className="sr-only" id="hold-reset-note">{title}</span>
       <span className="sr-only" role="status" id="hold-reset-status">{said}</span>
     </>
   );

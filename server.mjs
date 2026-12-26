@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import os from "node:os";
 import next from "next";
+import { dismissArchived } from "./lib/sessions.ts";
 
 const binds = (process.env.DASHBOARD_BIND || "").split(",").map((s) => s.trim()).filter(Boolean);
 const port = Number(process.env.DASHBOARD_PORT ?? 8792);
@@ -26,6 +27,11 @@ for (const b of binds) {
 const update = () => fetch(`http://${binds[0]}:${port}/api/flow`).then((r) => r.body?.cancel()).catch((e) => console.error(`flow: ${e.message}`));
 if (port) setTimeout(update, 5000).unref();
 if (port) setInterval(update, 3_600_000).unref();
+
+// A session can be archived without finishing its card; nobody would update that card again.
+const sweep = () => dismissArchived().forEach((c) => console.log(`dismissed ${c.session} (${c.status}): its session is archived`));
+if (port) sweep();
+if (port) setInterval(sweep, 600_000).unref();
 
 // The local network address changes now and then; exit when one disappears so launchd restarts us on the new one.
 const up = () => new Set(Object.values(os.networkInterfaces()).flat().map((i) => i.address));

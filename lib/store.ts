@@ -169,3 +169,16 @@ export function resetDone() {
   fs.mkdirSync(dataDir(), { recursive: true });
   fs.writeFileSync(doneSinceFile(), stamp() + "\n");
 }
+
+const layoutFile = () => path.join(dataDir(), "layout.json");
+
+/** The widget row's saved layout (see lib/layout.ts), or null before the first save. */
+export function readLayout(): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(layoutFile(), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export const saveLayout = (items: object[]) => write(layoutFile(), JSON.stringify(items) + "\n");
