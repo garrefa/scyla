@@ -230,7 +230,6 @@ button.pick { cursor: pointer; }
 .modal.doc .row .btn { white-space: nowrap; }
 .modal.doc iframe { flex: 1; width: 100%; border: 0; }
 .card > .docbtn { margin: 0 14px 14px; }
-.card > .dismiss { justify-content: flex-end; margin: 0 14px 14px; }
 /* a card's body: a window that almost fills the page */
 .modal.card-modal { width: min(1100px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; overflow: auto; }
 .card-modal .modal-head { position: sticky; top: 0; z-index: 1; gap: var(--oh-space-14); background: var(--oh-bg); }

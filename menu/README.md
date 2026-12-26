@@ -2,7 +2,7 @@
 
 Each button in the header menu is a folder named `<number>-<name>` with an `index.tsx`:
 
-- `menu/public/`: shared buttons, in git. `1-metrics` (the link to the Metrics page) is the example to copy.
+- `menu/public/`: shared buttons, in git. `example` (a link to the Metrics page) shows how one looks; with no leading number it is skipped.
 - `menu/personal/`: your own buttons, gitignored.
 
 The number sets the order, across both folders (`1-metrics`, `2-unreleased`, `3-deploys`). A folder without a leading number, or without `index.tsx`, is skipped.

@@ -343,18 +343,6 @@ export default function Page() {
                         </span>
                       )}
                     </button>
-                    {st === "done" && key && (
-                      <div className="row dismiss">
-                        {errors[c.session] && (
-                          <span className="err" role="alert">
-                            {errors[c.session]}
-                          </span>
-                        )}
-                        <button type="button" className="btn quiet" onClick={() => dismiss(c.session)} aria-label={`Dismiss ${c.title || c.session}`}>
-                          Dismiss
-                        </button>
-                      </div>
-                    )}
                     {c.decision && st === "waiting" && (
                       <button type="button" className="btn quiet docbtn" onClick={() => openDoc(c)} aria-haspopup="dialog">
                         Open the decision page

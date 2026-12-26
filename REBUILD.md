@@ -424,7 +424,6 @@ The whole head is one button. On an open card its text, the option buttons and t
 - a status dot before the title: red in Needs you, grey in Done; in Working, pulsing green while the session, a subagent or a session it started works, and static blue (`--oh-info`) when all of them are idle, with the state in words for screen readers
 - a line of small facts split by middle dots: the project, then any of **Answered** or **Answer received**, **Answer not picked up**, **Not listening**, `3 questions` or `2 of 3 answered`, **Unreleased**, and the counts `2 sessions`, `3 agents` and `2/5 PRs` (open of total; `0/5 PRs` when none is open) when above zero. The card shows no age.
 - stuck-work reasons (such as `Session idle 20 min`), in warning colour on a line of their own at the bottom of the head
-- in Done, with the key, a **Dismiss** button under the head, open or closed
 
 **Unreleased** appears only in Done, when a linked PR is merged but not released. A card whose answer isn't picked up gets a red outline and shakes every 2 seconds (no shake when the system asks for less motion).
 
