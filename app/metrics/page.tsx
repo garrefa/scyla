@@ -648,7 +648,7 @@ export default function Flow() {
   return (
     <>
       <header className="top">
-        <a className="brand" href="/"><img className="logo" src="/brand/header.png" alt="Scylla" width={77} height={44} /></a>
+        <a className="brand" href="/"><img className="logo" src="/brand/header.png" alt="Scylla" width={75} height={44} /></a>
         <Nav menu={menu} />
         <span className={`status ${!state ? "" : state.failed ? "lost" : state.at ? "live" : ""}`} role="status"><i aria-hidden="true" />{state_}</span>
         <ThemeSwitch />

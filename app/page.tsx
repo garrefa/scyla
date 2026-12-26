@@ -224,7 +224,7 @@ export default function Page() {
   return (
     <>
       <header className="top">
-        <h1 className="brand"><a href="/" aria-current="page"><img className="logo" src="/brand/header.png" alt="Scylla" width={77} height={44} /></a></h1>
+        <h1 className="brand"><a href="/" aria-current="page"><img className="logo" src="/brand/header.png" alt="Scylla" width={75} height={44} /></a></h1>
         <Nav menu={menu} />
         <span className={`status ${live}`} role="status">
           <i aria-hidden="true" />
