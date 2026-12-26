@@ -11,6 +11,7 @@ import { CardModal, HoldButton, ProcView } from "./cardparts";
 import { WidgetGrid } from "./widgetgrid";
 import { menu } from "../menu/items";
 import { Background, Blocks, Commands, Context, CopyScope, Icon, Nav, Questions, Rich, ThemeSwitch, selecting } from "./parts";
+import { AnswerBox, useDecisionDictation } from "./voice";
 
 type Col = "waiting" | "working" | "done";
 const COLS: { id: Col; title: string; empty: string }[] = [
@@ -77,6 +78,7 @@ export default function Page() {
   const docFrame = useRef<HTMLIFrameElement>(null);
   const [doc, setDoc] = useState<{ session: string; title: string; src: string } | null>(null); // the decision page open in the full-screen window
   const [docErr, setDocErr] = useState("");
+  useDecisionDictation(docFrame, !!doc);
 
   useEffect(() => {
     const m = location.hash.match(/k=([\w-]+)/);
@@ -522,16 +524,13 @@ export default function Page() {
                           >
                             {answered && <p className="ok"><Icon name="check" />Answer sent {ago(c.answered, now)}. The session picks it up within a few seconds.</p>}
                             {!asking && (
-                              <>
-                                <label htmlFor={`answer-${c.session}`}>{answered ? "Add to your answer" : "Your answer"}</label>
-                                <textarea
-                                  id={`answer-${c.session}`}
-                                  placeholder={c.decision && !answered ? "Or type your answer here" : undefined}
-                                  rows={3}
-                                  value={mine[0]?.text ?? ""}
-                                  onChange={(e) => saveDrafts((all) => ({ ...all, [keys[0]]: { text: e.target.value } }))}
-                                />
-                              </>
+                              <AnswerBox
+                                id={`answer-${c.session}`}
+                                label={answered ? "Add to your answer" : "Your answer"}
+                                placeholder={c.decision && !answered ? "Or type your answer here" : undefined}
+                                value={mine[0]?.text ?? ""}
+                                onChange={(text) => saveDrafts((all) => ({ ...all, [keys[0]]: { text } }))}
+                              />
                             )}
                             {qs.length > 1 && ready && missing.length > 0 && (
                               <p className="warn">
