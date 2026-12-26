@@ -1,5 +1,5 @@
 ---
-name: decision-page
+name: sc-decision-html
 description: Create a local HTML page for a long answer or a decision — a grill round (relentless, dependency-ordered interview with recommended answers, glossary challenges and inline GLOSSARY.md/ADR updates), design review, questionnaire or plan readout where the user reads the context, picks answers, adds notes and copies one prompt back — built with the page generator in this skill's folder. Use whenever an answer would run longer than about 10 lines or contain more than 3 choices or decisions, when a discussion ends with questions the user must answer, or when the user asks for a decision page, questionnaire, grill round or "one of those HTMLs". When the context involves a system, flow, state, schema or physical mechanism, include a diagram if a diagram skill is installed.
 ---
 
@@ -25,7 +25,7 @@ A long explanation with no decisions, or at most three, is a **reading page** (`
 
 ## Where the page lives
 
-Every new page goes under the decision-docs folder that Scylla serves: `$DASHBOARD_DOCS` if set, else `decision-docs/` beside the dashboard repository (the folder that holds `~/.claude/skills/dashboard/dashboard`, one level up). Below, `<DOCS>` is that folder.
+Every new page goes under the decision-docs folder that Scylla serves: `$DASHBOARD_DOCS` if set, else `decision-docs/` beside the dashboard repository (the folder that holds `~/.claude/skills/sc-dashboard/dashboard`, one level up). Below, `<DOCS>` is that folder.
 
 ```text
 <DOCS>/<PROJ-NAME>/<DECISION-SLUG>/
@@ -63,7 +63,7 @@ A grill round is a decision page whose questions come from a relentless intervie
 2. **Find the generator and read its format.** Before the first build, read all of `generator/pages/README.md` in this skill's folder. It's the only reference for fields and markup.
 
    ```bash
-   GEN=~/.claude/skills/decision-page/generator/tools/build-page.mjs
+   GEN=~/.claude/skills/sc-decision-html/generator/tools/build-page.mjs
    ```
 
    If the file doesn't exist, the skill isn't installed: stop and tell the user (see the dashboard README).

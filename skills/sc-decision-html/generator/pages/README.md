@@ -1,6 +1,6 @@
 # Generated pages: command and data format
 
-This is the only reference for the command and its data. It is a copy of the Odd Humans brand repository's page generator; the `decision-page` skill says when to use each page type.
+This is the only reference for the command and its data. It is a copy of the Odd Humans brand repository's page generator; the `sc-decision-html` skill says when to use each page type.
 
 ## Command
 

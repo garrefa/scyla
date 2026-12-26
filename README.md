@@ -13,7 +13,7 @@ It has three parts:
 
 - **The website**: a Next.js app (`app/`, `lib/`) run by `server.mjs`.
 - **The `dashboard` CLI**: a Python script at the repository root that sessions use to write cards and wait for answers.
-- **The skill** in [`skills/dashboard/`](skills/dashboard/SKILL.md): teaches Claude and Codex when and how to use the CLI.
+- **The skill** in [`skills/sc-dashboard/`](skills/sc-dashboard/SKILL.md): teaches Claude and Codex when and how to use the CLI.
 
 `data/` holds your key, the cards and the answers. It is created on first use and never committed.
 
@@ -74,26 +74,26 @@ The skill teaches every Claude Code session to post its status and questions her
 
 ```sh
 mkdir -p ~/.claude/skills
-ln -s "$PWD/skills/dashboard" ~/.claude/skills/dashboard
+ln -s "$PWD/skills/sc-dashboard" ~/.claude/skills/sc-dashboard
 ```
 
-Keep it a link, not a copy: the skill folder holds a link to the CLI, so sessions can run `~/.claude/skills/dashboard/dashboard`, and a `git pull` updates the skill too. Check it:
+Keep it a link, not a copy: the skill folder holds a link to the CLI, so sessions can run `~/.claude/skills/sc-dashboard/dashboard`, and a `git pull` updates the skill too. Check it:
 
 ```sh
-~/.claude/skills/dashboard/dashboard --help
+~/.claude/skills/sc-dashboard/dashboard --help
 ```
 
 New Claude Code sessions load the skill. Sessions that are already open don't, so send this prompt to one Claude session to tell all the others:
 
 ```text
-Send a message to every other active Claude session (not archived) telling it: "The dashboard skill is now installed at ~/.claude/skills/dashboard. Read ~/.claude/skills/dashboard/SKILL.md now and follow it from here on: keep your card on the dashboard current with `~/.claude/skills/dashboard/dashboard`, and put anything that waits on me on a card." Then tell me which sessions you messaged and which you could not reach.
+Send a message to every other active Claude session (not archived) telling it: "The sc-dashboard skill is now installed at ~/.claude/skills/sc-dashboard. Read ~/.claude/skills/sc-dashboard/SKILL.md now and follow it from here on: keep your card on the dashboard current with `~/.claude/skills/sc-dashboard/dashboard`, and put anything that waits on me on a card." Then tell me which sessions you messaged and which you could not reach.
 ```
 
 For Codex, link the same folder into Codex's skills folder; new Codex threads load it:
 
 ```sh
 mkdir -p ~/.codex/skills
-ln -s "$PWD/skills/dashboard" ~/.codex/skills/dashboard
+ln -s "$PWD/skills/sc-dashboard" ~/.codex/skills/sc-dashboard
 ```
 
 Codex's sandbox lets a session write only inside its own workspace, so `dashboard set` and `wait` fail there with "Operation not permitted". Let it write the dashboard's `data/` folder (or your `DASHBOARD_DATA`) in `~/.codex/config.toml`, with the full path:
@@ -103,20 +103,20 @@ Codex's sandbox lets a session write only inside its own workspace, so `dashboar
 writable_roots = ["/path/to/scylla/data"]
 ```
 
-### 7. Install the decision-page skill (optional)
+### 7. Install the sc-decision-html skill (optional)
 
 Decision pages let Claude ask you several questions on one page that a card opens (see [Decision pages](#decision-pages)). The skill brings its own page generator, so it needs only Node:
 
 ```sh
-ln -s "$PWD/skills/decision-page" ~/.claude/skills/decision-page
+ln -s "$PWD/skills/sc-decision-html" ~/.claude/skills/sc-decision-html
 mkdir -p ../decision-docs   # where pages go, beside this repository (or set DASHBOARD_DOCS)
 ```
 
 ### 8. Try it
 
 ```sh
-~/.claude/skills/dashboard/dashboard set test-card --title "Test card" --status working
-~/.claude/skills/dashboard/dashboard list
+~/.claude/skills/sc-dashboard/dashboard set test-card --title "Test card" --status working
+~/.claude/skills/sc-dashboard/dashboard list
 ```
 
 The card shows on the page at once. It is in Working, so it can't be dismissed; remove it with `rm data/cards/test-card.json`.
@@ -135,7 +135,7 @@ The session then:
 2. runs `dashboard wait <session>` in the background, so the card shows "listening",
 3. gets your answer when you press Send on the page, and carries on.
 
-On the page, cards start collapsed; click one to read it and answer. The [skill](skills/dashboard/SKILL.md) has the rules sessions follow, and `dashboard --help` has every flag.
+On the page, cards start collapsed; click one to read it and answer. The [skill](skills/sc-dashboard/SKILL.md) has the rules sessions follow, and `dashboard --help` has every flag.
 
 ## Widgets
 
@@ -195,7 +195,7 @@ launchd's `PATH` has no `node`. `start.sh` then takes the newest Node under `~/.
 
 ## The `dashboard` CLI
 
-Run it by full path (`~/.claude/skills/dashboard/dashboard`, or `./dashboard` here). It needs only Python 3.
+Run it by full path (`~/.claude/skills/sc-dashboard/dashboard`, or `./dashboard` here). It needs only Python 3.
 
 ```sh
 # waiting, one question: the card explains itself
@@ -256,7 +256,7 @@ dashboard url              # the page addresses with your key; open one once per
 
 ### Decision pages
 
-A waiting card can link a decision page: an `.html` file inside `../decision-docs` (or `DASHBOARD_DOCS`), built by the page generator in [`skills/decision-page/generator`](skills/decision-page/generator) (a copy of the Odd Humans brand repository's generator; the `decision-page` skill tells Claude how to use it), which sets `data-page-type` and a strict CSP (`default-src 'none';`, no `unsafe`, `*` or remote source). Pass it with `set --decision PAGE` or a `decision` field in `card` JSON. The card shows **Open the decision page**, which opens it full-screen; **Send answers** sends the page's prompt as your answer, and refuses when no question has an answer; closing the window asks first when the page has answers, because the page doesn't save them. The dashboard serves these pages itself at `/docs/<path>` (`lib/docs.ts`), with the real path checked so symlinks can't point outside, and sends them with `X-Frame-Options: SAMEORIGIN`.
+A waiting card can link a decision page: an `.html` file inside `../decision-docs` (or `DASHBOARD_DOCS`), built by the page generator in [`skills/sc-decision-html/generator`](skills/sc-decision-html/generator) (a copy of the Odd Humans brand repository's generator; the `sc-decision-html` skill tells Claude how to use it), which sets `data-page-type` and a strict CSP (`default-src 'none';`, no `unsafe`, `*` or remote source). Pass it with `set --decision PAGE` or a `decision` field in `card` JSON. The card shows **Open the decision page**, which opens it full-screen; **Send answers** sends the page's prompt as your answer, and refuses when no question has an answer; closing the window asks first when the page has answers, because the page doesn't save them. The dashboard serves these pages itself at `/docs/<path>` (`lib/docs.ts`), with the real path checked so symlinks can't point outside, and sends them with `X-Frame-Options: SAMEORIGIN`.
 
 ## Development
 

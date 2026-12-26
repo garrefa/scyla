@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const GEN = new URL("../skills/decision-page/generator/tools/build-page.mjs", import.meta.url).pathname;
+const GEN = new URL("../skills/sc-decision-html/generator/tools/build-page.mjs", import.meta.url).pathname;
 
 test("the bundled generator builds a page the dashboard accepts", () => {
   const dir = mkdtempSync(join(tmpdir(), "decision-page-"));

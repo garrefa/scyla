@@ -1,5 +1,5 @@
 ---
-name: dashboard
+name: sc-dashboard
 description: Put a session's status or question on the owner's Scylla dashboard and get the answer back. Use when work waits on the owner (a decision, an approval, a command only they can run, a review), when a session starts, changes status or finishes project work, when a step of the agentic flow starts or ends, when the merge order changes, or when asked to make, update or check a dashboard card.
 ---
 
@@ -7,7 +7,7 @@ description: Put a session's status or question on the owner's Scylla dashboard 
 
 The owner reads one card per Claude or Codex session on a live web page and answers there; the answer reaches the session through `dashboard wait`. Project work only: personal tools get no card.
 
-The command is `dashboard` in this skill's folder (`~/.claude/skills/dashboard/dashboard` for Claude, `~/.codex/skills/dashboard/dashboard` for Codex), a link to the `dashboard` script at the root of the dashboard repository (system Python, nothing to install). Call it by that full path, or by the script's own full path in the repository. Its `--help` is the full reference for flags; `card-example.json` at the repository root shows every JSON field.
+The command is `dashboard` in this skill's folder (`~/.claude/skills/sc-dashboard/dashboard` for Claude, `~/.codex/skills/sc-dashboard/dashboard` for Codex), a link to the `dashboard` script at the root of the dashboard repository (system Python, nothing to install). Call it by that full path, or by the script's own full path in the repository. Its `--help` is the full reference for flags; `card-example.json` at the repository root shows every JSON field.
 
 ## Steps
 
