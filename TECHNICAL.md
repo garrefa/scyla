@@ -42,21 +42,21 @@ npm run build
 ## Start the server
 
 ```sh
-DASHBOARD_BIND=127.0.0.1 ./start.sh
+./start.sh
 ```
 
 It prints `listening http://127.0.0.1:8792/#k=...`. The part after `#k=` is the key, created in `data/.key` (only you can read it) on the first start.
 
-- `DASHBOARD_BIND` lists the addresses to listen on, comma-separated. `127.0.0.1` means this computer only. To open the page from a phone or another computer, add that network address too, for example `DASHBOARD_BIND=127.0.0.1,192.168.1.20`. The server refuses `0.0.0.0`.
+- Without `DASHBOARD_BIND`, the server listens on `127.0.0.1` only.
+- `DASHBOARD_BIND` lists the addresses to listen on, comma-separated. `127.0.0.1` means this computer only. To open the page from a phone or another computer, set the addresses to listen on, for example `DASHBOARD_BIND=127.0.0.1,192.168.1.20`. The server refuses `0.0.0.0`.
 - `DASHBOARD_PORT` changes the port (default `8792`).
-- Without `DASHBOARD_BIND`, `start.sh` serves on the Wi-Fi (`en0`) address, plus the Tailscale address when Tailscale is installed (optional), and waits until they exist. That is the setup for running it at login.
 
-`server.mjs` needs `DASHBOARD_BIND`. `start.sh` finds Node on `PATH`, or the newest Node under `~/.nvm`. Set `DASHBOARD_NODE` to a Node binary's full path to choose another.
+`start.sh` finds Node on `PATH`, or the newest Node under `~/.nvm`. Set `DASHBOARD_NODE` to a Node binary's full path to choose another.
 
 To print the page addresses later, use the same bind and port as the server:
 
 ```sh
-DASHBOARD_BIND=127.0.0.1 ./dashboard url
+./dashboard url
 ```
 
 It prints one address per host, like `http://127.0.0.1:8792/#k=...`. To make a new key, delete `data/.key` and run it again; the old key stops working at once.
@@ -67,7 +67,7 @@ The page keeps the key in the browser and removes it from the address bar.
 
 | Variable | Used by | Default |
 | --- | --- | --- |
-| `DASHBOARD_BIND` | server, `start.sh`, `dashboard url` | the `en0` address, plus Tailscale's when installed (`start.sh` only; `server.mjs` needs it) |
+| `DASHBOARD_BIND` | server, `start.sh`, `dashboard url` | `127.0.0.1` |
 | `DASHBOARD_PORT` | server, CLI | `8792` |
 | `DASHBOARD_DATA` | server, CLI | `data/` in the repository |
 | `DASHBOARD_DOCS` | server, CLI | `../decision-docs` beside the repository |
@@ -75,7 +75,7 @@ The page keeps the key in the browser and removes it from the address bar.
 
 ## Run it at login (macOS)
 
-launchd can start `start.sh` at login and restart it when it stops. Without `DASHBOARD_BIND`, `start.sh` serves on the `en0` address, plus the Tailscale one when Tailscale is installed, and exits until they are up, so launchd retries. When an address changes, the server exits and launchd restarts it on the new one. To serve elsewhere, add an `EnvironmentVariables` dict with `DASHBOARD_BIND` to the plist.
+launchd can start `start.sh` at login and restart it when it stops. Without `DASHBOARD_BIND`, `start.sh` serves on `127.0.0.1`. To serve on other addresses, add an `EnvironmentVariables` dict with `DASHBOARD_BIND` to the plist. When a bound address changes, the server exits and launchd restarts it on the new one.
 
 Save this as `~/Library/LaunchAgents/dev.alexmrg.dashboard.plist`, with `/path/to/dashboard` replaced by the clone's full path:
 
@@ -162,7 +162,7 @@ dashboard url              # the page addresses with the key
 
 ## How the page works
 
-- `server.mjs` is a single process that listens on each address in `DASHBOARD_BIND`, so live updates are shared. `/api/events` sends every card when the page connects, and again each time a card file changes. `POST /api/answer/<session>` needs the `X-Dashboard-Key` header and a card for that session, and accepts at most 64 KB.
+- `server.mjs` is a single process that listens on each address in `DASHBOARD_BIND`, or on `127.0.0.1` when that is unset, so live updates are shared. `/api/events` sends every card when the page connects, and again each time a card file changes. `POST /api/answer/<session>` needs the `X-Dashboard-Key` header and a card for that session, and accepts at most 64 KB.
 - The page reads the key from `#k=...` in its address, keeps it in the browser and removes it from the address bar. `?workspace=<name>` opens it filtered to one workspace.
 - The Cards page columns are **Working**, **Needs you**, then **Done**.
 - **Dismiss:** **Dismiss** in Done's header, held for 1.5 seconds, dismisses every card in the column (needs the key). Cards in Done have no Dismiss of their own. It moves each card file to `data/dismissed/`. The card comes back if its session runs `dashboard set` again. A waiting card answered elsewhere has Dismiss beside Send answer: it tells the session to read the latest message in its conversation instead.

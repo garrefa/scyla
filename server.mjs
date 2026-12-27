@@ -1,11 +1,11 @@
-// Runs the built app on each private address in DASHBOARD_BIND (comma-separated). One process, so live updates are shared.
+// Runs the built app on each address in DASHBOARD_BIND (comma-separated), or on 127.0.0.1 when that is unset. One process, so live updates are shared.
 import { createServer } from "node:http";
 import os from "node:os";
 import next from "next";
 import { dismissArchived } from "./lib/sessions.ts";
 import { key } from "./lib/store.ts";
 
-const binds = (process.env.DASHBOARD_BIND || "").split(",").map((s) => s.trim()).filter(Boolean);
+const binds = (process.env.DASHBOARD_BIND || "127.0.0.1").split(",").map((s) => s.trim()).filter(Boolean);
 const port = Number(process.env.DASHBOARD_PORT ?? 8792);
 if (!binds.length || binds.some((b) => ["0.0.0.0", "::", "*"].includes(b))) {
   console.error("DASHBOARD_BIND must list private addresses, never 0.0.0.0");

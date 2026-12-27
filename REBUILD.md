@@ -67,7 +67,7 @@ The command and the website never call each other. They share only the files in 
 
 ## 3. Requirements and settings
 
-- macOS. The address lookup (`ipconfig getifaddr en0`), launchd and the Claude desktop app's file locations are Mac-specific.
+- macOS. launchd and the Claude desktop app's file locations are Mac-specific.
 - Node 24. The tests import `.ts` files directly, which needs Node's built-in type stripping. The installed version is 24.22.2, through nvm.
 - Python 3 with no packages.
 - GitLab CLI (`glab`), installed with mise and signed in to gitlab.com. It needs read access to the projects, and permission to start pipelines on `stage` for the Release button.
@@ -78,7 +78,7 @@ The command and the website never call each other. They share only the files in 
 |---|---|---|---|
 | `DASHBOARD_DATA` | `data/` in the app folder | Both | Where cards, answers and the key live |
 | `DASHBOARD_PORT` | `8792` | Both | Website port. `0` picks a free one (tests) |
-| `DASHBOARD_BIND` | None, required | Website | Comma-separated addresses to listen on |
+| `DASHBOARD_BIND` | `127.0.0.1` | Website | Comma-separated addresses to listen on |
 | `DASHBOARD_GLAB` | `~/.local/share/mise/installs/glab/latest/bin/glab` | Website | Path to `glab` (tests use a fake) |
 | `DASHBOARD_RELEASE_WORKSPACE` | `oh-vekt0r` | Website | The cards' workspace tag for the release project |
 | `DASHBOARD_DOCS` | `../decision-docs` beside the app folder | Both | Where decision pages live: the command checks `--decision` against it, the website serves `/docs/` from it |
@@ -227,7 +227,7 @@ When `CODEX_THREAD_ID` is a uuid, the command stores that instead, with the titl
 | `dashboard set <session> ...` | Saves a card from flags: status updates, or one question |
 | `dashboard wait <session> [--every 1]` | Blocks until the owner answers, prints the answer and exits |
 | `dashboard list` | Prints every card, with its subsessions, sorted by status and workspace |
-| `dashboard url` | Prints the page addresses with the key: Tailscale name, local network, Tailscale IP |
+| `dashboard url` | Prints the page addresses with the key: `DASHBOARD_BIND` when set, otherwise `127.0.0.1` |
 | `dashboard selftest` | Tests the command in a temporary folder |
 
 ### `card`
@@ -650,8 +650,8 @@ The page follows the Odd Humans brand guide (`/Users/garrefa/workspaces/oh/oh-br
 
 ## 15. Security
 
-- **Where it listens.** Only on addresses in `DASHBOARD_BIND`. The server refuses to start with none, or with `0.0.0.0`, `::` or `*`. Never use a tunnel or Tailscale Funnel.
-- **Reading needs no key.** Anyone on the local network or the tailnet can read every card. So cards must never hold secrets, and the Mac shouldn't serve this on a network the owner doesn't trust.
+- **Where it listens.** On `127.0.0.1` when `DASHBOARD_BIND` is unset, otherwise only on the addresses in `DASHBOARD_BIND`. The server refuses `0.0.0.0`, `::` or `*`. Never use a tunnel or Tailscale Funnel.
+- **Reading needs no key.** Anyone who can reach a bound address can read every card. So cards must never hold secrets, and the Mac shouldn't serve this on a network the owner doesn't trust.
 - **Changing anything needs the key**, and so do the release details and logs. The key is compared by hash in constant time. It travels in a custom header, so another website can't send it from the owner's browser.
 - **It is plain http.** Tailscale encrypts its own traffic. On the local network the key and the answers travel unencrypted.
 - **`data/` is never served**, and a test checks this.
@@ -669,7 +669,7 @@ npm test        # self-test, build, then all tests
 
 `next build` must run before the server starts. `npm test` does it. `start.sh`, `server.mjs` and the launchd file are in the appendix.
 
-- `start.sh` finds the Wi-Fi address and the Tailscale address. If either is missing it exits with an error, and launchd tries again after 15 seconds.
+- Without `DASHBOARD_BIND`, `start.sh` listens on `127.0.0.1`. With it set, it listens on those addresses.
 - `server.mjs` runs Next.js once and opens one listener per address.
 - It checks once a minute that its addresses still exist. If one is gone it exits, and launchd restarts it on the new one.
 
@@ -710,6 +710,7 @@ The build folder is shared with the live copy, so restart the live one after bui
 | `dashboard selftest` | Every check in `set`, `--stdin` and `card`; the example card; workspace, including a worktree path given as `--workspace`; `--decision` accepting a generated page and refusing others; key file mode; unread answers cleared by a new card |
 | `test/flow.test.mjs` (8) | Merge groups, recorded steps, the queue's order, averages, repeated reads of GitLab, and blocked calls without their content; Codex pushes, rebases, blocked calls and thread sessions from hand-written rollouts |
 | `test/server.test.mjs` (12) | The built website with the real command, temporary data and a fake `glab`: cards, refused requests, nothing in `data/` served, an answer reaching `wait`, live updates, dismiss, unreleased list, done count, release, and `/docs/` serving only generated pages inside decision-docs |
+| `test/bind.test.mjs` (2) | Unset `DASHBOARD_BIND` listens on `127.0.0.1`; a set `DASHBOARD_BIND` still limits the listen address |
 | `test/notices.test.mjs` (4) | Which cards notify, dismissing one or all, a dismissal ending when the card is rewritten, and old dismissals dropped |
 | `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
 | `test/releases.test.mjs` (4) | Each merge request state |
@@ -876,14 +877,14 @@ export default config;
 ### `server.mjs`
 
 ````js
-// Runs the built app on each private address in DASHBOARD_BIND (comma-separated). One process, so live updates are shared.
+// Runs the built app on each address in DASHBOARD_BIND (comma-separated), or on 127.0.0.1 when that is unset. One process, so live updates are shared.
 import { createServer } from "node:http";
 import os from "node:os";
 import next from "next";
 import { dismissArchived } from "./lib/sessions.ts";
 import { key } from "./lib/store.ts";
 
-const binds = (process.env.DASHBOARD_BIND || "").split(",").map((s) => s.trim()).filter(Boolean);
+const binds = (process.env.DASHBOARD_BIND || "127.0.0.1").split(",").map((s) => s.trim()).filter(Boolean);
 const port = Number(process.env.DASHBOARD_PORT ?? 8792);
 if (!binds.length || binds.some((b) => ["0.0.0.0", "::", "*"].includes(b))) {
   console.error("DASHBOARD_BIND must list private addresses, never 0.0.0.0");
@@ -928,20 +929,16 @@ setInterval(() => {
 
 ````sh
 #!/bin/sh
-# Runs the dashboard. With DASHBOARD_BIND set, it serves there. Without it (the launchd setup), it serves on the
-# local network and Tailscale addresses only, and exits non-zero until both are up, so launchd retries.
+# Runs the dashboard. With DASHBOARD_BIND set, it serves there. Without it, it serves on 127.0.0.1 only.
 set -eu
 cd "$(dirname "$0")"
 # shortcut: falls back to the last nvm node by name, so v9 would sort after v24; set DASHBOARD_NODE if that bites.
 node=${DASHBOARD_NODE:-$(command -v node || ls "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | tail -1)}
-PATH="$PATH:/usr/local/bin:/opt/homebrew/bin" # for tailscale (and node without nvm): launchd's PATH has neither
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin" # for node without nvm: launchd's PATH has neither
 node=${node:-$(command -v node || true)}
 [ -n "$node" ] || { echo "node not found; set DASHBOARD_NODE to its full path" >&2; exit 1; }
 if [ -z "${DASHBOARD_BIND:-}" ]; then
-  lan=$(ipconfig getifaddr en0 || true)
-  ts=$(tailscale ip -4 2>/dev/null | head -1 || true)
-  if [ -z "$lan" ] || [ -z "$ts" ]; then echo "waiting for addresses (lan='$lan' tailscale='$ts')" >&2; exit 1; fi
-  DASHBOARD_BIND="$lan,$ts"
+  DASHBOARD_BIND=127.0.0.1
 fi
 export DASHBOARD_BIND DASHBOARD_PORT="${DASHBOARD_PORT:-8792}" NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
 exec "$node" server.mjs

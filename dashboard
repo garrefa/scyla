@@ -37,7 +37,7 @@
     parked: out of the queue, in a list of its own below it. PR=normal puts it back.
   dashboard list             print every card
   dashboard wait <session>   block until the owner answers on the website, print the answer, exit
-  dashboard url              print the website addresses with the owner's key (DASHBOARD_BIND's, when set)
+  dashboard url              print the website addresses with the owner's key (DASHBOARD_BIND's, or 127.0.0.1)
   dashboard selftest         test this script
 
 The website is the Next.js app in this folder (server.mjs), started by start.sh or npm start.
@@ -473,29 +473,10 @@ def cmd_wait(a):
         time.sleep(a.every)
 
 
-def addresses():
-    out = []
-    for cmd in (["ipconfig", "getifaddr", "en0"], ["tailscale", "ip", "-4"]):
-        try:
-            ip = subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip().splitlines()
-            out += ip[:1]
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return out
-
-
-def tailscale_name():
-    try:
-        out = subprocess.run(["tailscale", "status", "--self", "--json"], capture_output=True, text=True, timeout=5).stdout
-        return json.loads(out)["Self"]["DNSName"].rstrip(".")
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
-        return ""
-
-
 def hosts():
-    """The addresses the server listens on: DASHBOARD_BIND when set, else the launchd setup's Tailscale name and addresses."""
+    """The addresses the server listens on: DASHBOARD_BIND when set, else 127.0.0.1."""
     bind = [b.strip() for b in os.environ.get("DASHBOARD_BIND", "").split(",") if b.strip()]
-    return bind or [h for h in [tailscale_name(), *addresses()] if h]
+    return bind or ["127.0.0.1"]
 
 
 def cmd_url(_):
@@ -629,6 +610,12 @@ def cmd_selftest(_):
             assert k == key() and (DATA / ".key").stat().st_mode & 0o777 == 0o600
             with __import__("unittest.mock").mock.patch.dict(os.environ, DASHBOARD_BIND=" 127.0.0.1, ::1,"):
                 assert hosts() == ["127.0.0.1", "::1"]
+            bind = os.environ.pop("DASHBOARD_BIND", None)
+            try:
+                assert hosts() == ["127.0.0.1"]
+            finally:
+                if bind is not None:
+                    os.environ["DASHBOARD_BIND"] = bind
             assert take_answer("s-1") is None
             write(DATA / "answers" / "s-1.txt", "B")
             assert take_answer("s-1") == "B" and take_answer("s-1") is None
