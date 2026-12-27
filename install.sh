@@ -47,5 +47,5 @@ mkdir -p ../decision-docs
 echo
 echo "Scylla is installed."
 echo "Start it with:"
-echo "  DASHBOARD_BIND=127.0.0.1 ./start.sh"
+echo "  ./start.sh"
 echo "Then open the address it prints. After a git pull, run ./install.sh again."

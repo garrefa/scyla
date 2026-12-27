@@ -44,18 +44,18 @@ The script installs packages, builds the site, links the Scylla skills into Clau
 Then start Scylla and leave that terminal open (Ctrl+C stops it):
 
 ```sh
-DASHBOARD_BIND=127.0.0.1 ./start.sh
+./start.sh
 ```
 
-It prints an address like `http://127.0.0.1:8792/#k=...`. Open that address in your browser. The part after `#k=` is your key. The page keeps the key and removes it from the address bar, so you need the full address only once per browser.
+It prints an address like `http://127.0.0.1:8792/#k=...`. Open that address in your browser. The part after `#k=` is your key. The page keeps the key and removes it from the address bar, so you need the full address only once per browser. Without `DASHBOARD_BIND`, the server listens on this computer only (`127.0.0.1`).
 
 To print the address again later:
 
 ```sh
-DASHBOARD_BIND=127.0.0.1 ./dashboard url
+./dashboard url
 ```
 
-To open the page from your phone, start the server on your network address as well. [TECHNICAL.md](TECHNICAL.md) has the bind addresses, the key, and how to run Scylla at login.
+To open the page from your phone, set `DASHBOARD_BIND` to the addresses to listen on. [TECHNICAL.md](TECHNICAL.md) has the bind addresses, the key, and how to run Scylla at login.
 
 ### Codex
 
