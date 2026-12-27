@@ -7,7 +7,7 @@ import type { Card } from "../../lib/store";
 import type { WidgetProps } from "../types";
 
 const PANELS: { m: Measure; title: string; total: (v: View, n: number) => string; one: (v: View, n: number) => string }[] = [
-  { m: "cpu", title: "CPU", total: (v, n) => `${n.toFixed(0)}% · ${((n * v.cores) / 100).toFixed(1)} of ${v.cores} cores`, one: (v, n) => `${(n / v.cores).toFixed(1)}% · ${(n / 100).toFixed(1)} cores` }, // each session as a share of the whole Mac, like the total, so they add up to it
+  { m: "cpu", title: "CPU", total: (v, n) => `${n.toFixed(0)}% · ${((n * v.cores) / 100).toFixed(1)} of ${v.cores} cores`, one: (v, n) => `${(n / v.cores).toFixed(1)}% · ${(n / 100).toFixed(1)} cores` }, // each session as a share of the whole machine, like the total, so they add up to it
   { m: "mem", title: "Memory", total: (v, n) => `${bytes(n)} of ${bytes(v.memTotal)}`, one: (_, n) => bytes(n) },
   { m: "disk", title: "Disk", total: (_, n) => `${bytes(n)}/s`, one: (_, n) => `${bytes(n)}/s` },
   { m: "net", title: "Network", total: (_, n) => `${bytes(n)}/s`, one: (_, n) => `${bytes(n)}/s` },
