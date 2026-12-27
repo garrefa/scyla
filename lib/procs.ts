@@ -1,11 +1,14 @@
-// The processes a Claude session or Codex thread is running now, with CPU, memory, disk and network for each. macOS only; no admin rights needed for your own processes.
+// The processes a Claude session or Codex thread is running now, with CPU, memory, disk and network for each. No admin rights needed for your own processes.
 import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { CODEX_ID } from "./links.ts";
+import { linuxSnap } from "./procs-linux.ts";
+import { redact, sessionIdOf, type Proc, type Run, type Snap } from "./procs-snap.ts";
+import { winSnap } from "./procs-win.ts";
 
-export type Proc = { pid: number; ppid: number; name: string; command: string; cpu: number; mem: number; read: number | null; written: number | null; netIn: number | null; netOut: number | null };
-export type Run = (file: string, args: string[]) => Promise<string>;
+export type { Proc, Run };
+export { redact };
 
 const run: Run = (file, args) =>
   new Promise((ok, fail) => execFile(file, args, { timeout: 10_000, maxBuffer: 64 * 1024 * 1024 }, (e, out) => (e ? fail(e) : ok(out))));
@@ -19,13 +22,7 @@ for p in sys.argv[1:]:
   if l.proc_pid_rusage(int(p),2,ctypes.byref(b))==0:o[p]=[b[2+7],b[2+16],b[2+17]]
 print(json.dumps(o))`;
 
-/** Hides what looks like a secret in a command line, and keeps it short. */
-export function redact(command: string): string {
-  return command
-    .replace(/((?:token|key|secret|password|passwd|auth|bearer)[\w-]*[=:\s]+)\S+/gi, "$1•••")
-    .replace(/\b[A-Za-z0-9_\-+/]{32,}={0,2}/g, "•••")
-    .slice(0, 300);
-}
+const mac = (exec: Run) => process.platform === "darwin" || exec !== run;
 
 /** The pids whose environment names this session, from `ps -E` output (the command line, then the environment). Nothing else of the environment is kept. */
 export function rootsOf(psEnv: string, id: string): Set<number> {
@@ -39,9 +36,23 @@ export function rootsOf(psEnv: string, id: string): Set<number> {
   return out;
 }
 
+function kids(pick: Set<number>, parent: Map<number, number>) {
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [pid, ppid] of parent) if (!pick.has(pid) && pick.has(ppid)) pick.add(pid), (grew = true);
+  }
+}
+
+function ofSession(snap: Snap, id: string): Proc[] {
+  const pick = new Set([...snap.sessions].flatMap(([pid, s]) => (s === id ? [pid] : [])));
+  kids(pick, new Map(snap.procs.map((p) => [p.pid, p.ppid])));
+  return snap.procs.filter((p) => pick.has(p.pid)).sort((a, b) => b.cpu - a.cpu || b.mem - a.mem);
+}
+
 /** Every process of the session: the ones that name it and all they started. Null for an id that isn't a session. */
 export async function sessionProcs(id: string, exec: Run = run): Promise<Proc[] | null> {
   if (!CODEX_ID.test(id) && !/^local_[0-9a-f-]{36}$/.test(id)) return null;
+  if (!mac(exec)) return ofSession(await snap(exec), id);
   const [table, names, env] = await Promise.all([
     exec("/bin/ps", ["-axww", "-o", "pid=,ppid=,%cpu=,rss=,args="]),
     exec("/bin/ps", ["-ax", "-o", "pid=,comm="]),
@@ -49,10 +60,7 @@ export async function sessionProcs(id: string, exec: Run = run): Promise<Proc[] 
   ]);
   const rows = psRows(table);
   const pick = rootsOf(env, id);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const [pid, r] of rows) if (!pick.has(pid) && pick.has(r.ppid)) pick.add(pid), (grew = true);
-  }
+  kids(pick, new Map([...rows].map(([pid, r]) => [pid, r.ppid])));
   pick.forEach((p) => rows.has(p) || pick.delete(p));
   if (!pick.size) return [];
   return (await measure([...pick], rows, names, exec)).sort((a, b) => b.cpu - a.cpu || b.mem - a.mem);
@@ -89,8 +97,32 @@ async function measure(pids: number[], rows: Map<number, Row>, names: string, ex
   });
 }
 
+async function darwinSnap(exec: Run): Promise<Snap> {
+  const [table, names, env] = await Promise.all([
+    exec("/bin/ps", ["-axww", "-o", "pid=,ppid=,%cpu=,rss=,args="]),
+    exec("/bin/ps", ["-ax", "-o", "pid=,comm="]),
+    exec("/bin/ps", ["-E", "-axww", "-o", "pid=,command="]),
+  ]);
+  const rows = psRows(table);
+  const procs = await measure([...rows.keys()], rows, names, exec);
+  const sessions = new Map<number, string>();
+  for (const line of env.split("\n")) {
+    const pid = line.match(/^\s*(\d+)\s/), id = sessionIdOf(line);
+    if (pid && id) sessions.set(Number(pid[1]), id);
+  }
+  return { procs, sessions };
+}
+
+async function snap(exec: Run): Promise<Snap> {
+  if (mac(exec)) return darwinSnap(exec);
+  if (process.platform === "linux") return linuxSnap();
+  if (process.platform === "win32") return winSnap(exec);
+  throw new Error(`usage graphs are not supported on ${process.platform}`);
+}
+
 /** Every process on the machine, measured. Processes of other users have no disk numbers. */
 export async function allProcs(exec: Run = run): Promise<Proc[]> {
+  if (!mac(exec)) return (await snap(exec)).procs;
   const [table, names] = await Promise.all([exec("/bin/ps", ["-axww", "-o", "pid=,ppid=,%cpu=,rss=,args="]), exec("/bin/ps", ["-ax", "-o", "pid=,comm="])]);
   const rows = psRows(table);
   return measure([...rows.keys()], rows, names, exec);
@@ -129,14 +161,17 @@ export function toReading(procs: Proc[], at: number, prev?: Reading): Reading {
   return r;
 }
 
-const SESSION_VAR = /(?:^|\s)(?:CLAUDE_CODE_HOST_SESSION_ID=(local_[0-9a-f-]{36})|CODEX_THREAD_ID=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))(?=\s|$)/;
-/** Which session each pid belongs to: the session id in its own environment (from `ps -E`), else its parent's. Nothing else of the environment is kept. */
+/** Which session each pid belongs to: the session id in its own environment, else its parent's. Nothing else of the environment is kept. */
 export function owners(psEnv: string, procs: Proc[]): Map<number, string> {
   const own = new Map<number, string>();
   for (const line of psEnv.split("\n")) {
-    const pid = line.match(/^\s*(\d+)\s/), m = line.match(SESSION_VAR);
-    if (pid && m) own.set(Number(pid[1]), m[1] ?? m[2]);
+    const pid = line.match(/^\s*(\d+)\s/), id = sessionIdOf(line);
+    if (pid && id) own.set(Number(pid[1]), id);
   }
+  return ownersOf(own, procs);
+}
+
+function ownersOf(own: Map<number, string>, procs: Proc[]): Map<number, string> {
   const parent = new Map(procs.map((p) => [p.pid, p.ppid]));
   const find = (pid: number, depth = 0): string | undefined => own.get(pid) ?? (depth < 64 && parent.has(pid) ? find(parent.get(pid)!, depth + 1) : undefined);
   return new Map(procs.flatMap((p) => { const o = find(p.pid); return o ? [[p.pid, o] as const] : []; }));
@@ -179,11 +214,11 @@ let lastView: Machine | null = null;
 /** Samples the machine at most every 2 seconds, however many pages ask, and keeps 3 minutes of history in memory. */
 export function machine(titles: () => Map<string, string>, exec: Run = run): Promise<Machine> {
   if (lastView && reading && Date.now() - reading.at < 2000) return Promise.resolve(lastView);
-  pending ??= Promise.all([allProcs(exec), exec("/bin/ps", ["-E", "-axww", "-o", "pid=,command="])]) // the environment holds tokens: only the session id is matched
-    .then(([procs, env]) => {
+  pending ??= snap(exec) // the environment holds tokens: only the session id is matched
+    .then((got) => {
       const at = Date.now();
-      reading = toReading(procs, at, reading && at - reading.at < 30_000 ? reading : undefined);
-      samples = [...samples.filter((s) => at - s.at < KEEP), bySession(reading, owners(env, procs))];
+      reading = toReading(got.procs, at, reading && at - reading.at < 30_000 ? reading : undefined);
+      samples = [...samples.filter((s) => at - s.at < KEEP), bySession(reading, ownersOf(got.sessions, got.procs))];
       return (lastView = summarize(samples, os.cpus().length, os.totalmem(), titles()));
     })
     .finally(() => (pending = null));

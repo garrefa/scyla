@@ -2,7 +2,7 @@
 
 Scylla is a live page for your Claude Code and Codex sessions. You see what each session is doing, answer the ones that need you, and watch what they use. Open it on your computer or your phone.
 
-Cards and answers stay on your computer. The live graphs need macOS.
+Cards and answers stay on your computer. The live graphs run on macOS, Linux and Windows. CPU, memory and disk work on all three. Network graphs need macOS.
 
 ![The Cards page: usage widgets on top, then Working, Needs you, and Done](docs/screenshots/board.png)
 
@@ -26,7 +26,7 @@ On an answer box, the microphone lets you dictate. You can still type. The micro
 
 You need:
 
-- macOS (other systems are untested)
+- macOS, Linux or Windows
 - Node.js 24 or newer, with npm (`node -v`)
 - Python 3 (`python3 -V`)
 - Git, and Claude Code or Codex

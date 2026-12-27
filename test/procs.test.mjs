@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bySession, owners, redact, rootsOf, sessionProcs, summarize, toReading } from "../lib/procs.ts";
+import { spawn } from "node:child_process";
+import { bySession, machine, owners, redact, rootsOf, sessionProcs, summarize, toReading } from "../lib/procs.ts";
+import { parseStat } from "../lib/procs-linux.ts";
+import { rowsToSnap } from "../lib/procs-win.ts";
 
 const APP = "local_00000000-0000-4000-8000-000000000001";
 const OTHER = "local_00000000-0000-4000-8000-000000000002";
@@ -68,4 +71,42 @@ test("machine: rates per process, added up per session, and the top 5 sessions o
     { id: CODEX, name: "Codex session", now: 3, series: [null, 3] },
   ]);
   assert.deepEqual(v.top.disk.map((t) => [t.id, t.now]), [[APP, 1000]]);
+});
+
+test("linux stat lines keep pid, parent, name and cpu ticks", () => {
+  const row = parseStat("42 (node helper) S 7 1 1 0 -1 4194304 100 0 0 0 12 8 0 0 20 0 1 0 99 1000 50");
+  assert.deepEqual(row, { pid: 42, name: "node helper", ppid: 7, ticks: 20, rssPages: 50 });
+  assert.equal(parseStat("not a stat line"), null);
+});
+
+test("windows rows become a snapshot with a session id and no other environment", () => {
+  const snap = rowsToSnap([
+    { pid: 10, ppid: 1, name: "claude.exe", command: "claude.exe --token secretvalue", cpuTime: 1, mem: 1000, read: 4, written: 5, claude: APP, codex: null },
+    { pid: 11, ppid: 10, name: "node.exe", command: "node.exe build.js", cpuTime: 0.2, mem: 500, read: 1, written: 1, claude: null, codex: null },
+  ], 1000);
+  assert.equal(snap.sessions.get(10), APP);
+  assert.equal(snap.sessions.has(11), false);
+  assert.equal(snap.procs[0].command, "claude.exe --token •••");
+  assert.deepEqual([snap.procs[0].read, snap.procs[0].written, snap.procs[0].netIn], [4, 5, null]);
+});
+
+test("linux reads this process and a session child from /proc", { skip: process.platform !== "linux" }, async () => {
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 4000)"], {
+    env: { ...process.env, CLAUDE_CODE_HOST_SESSION_ID: APP, CLAUDE_CODE_OAUTH_TOKEN: "secret-token-value" },
+    stdio: "ignore",
+  });
+  try {
+    await new Promise((ok) => setTimeout(ok, 200));
+    const procs = await sessionProcs(APP);
+    assert.ok(procs?.some((p) => p.pid === child.pid));
+    const mine = procs.find((p) => p.pid === child.pid);
+    assert.ok(mine.mem > 0);
+    assert.ok(mine.read !== null && mine.written !== null);
+    assert.ok(!JSON.stringify(procs).includes("secret-token-value"));
+    const view = await machine(() => new Map([[APP, "Linux session"]]));
+    assert.ok(view.times.length >= 1);
+    assert.ok(view.top.mem.some((t) => t.id === APP && t.name === "Linux session"));
+  } finally {
+    child.kill();
+  }
 });
