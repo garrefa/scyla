@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PrState } from "../lib/releases";
 import type { Info } from "../lib/sessioninfo";
 import { appOf, linkName } from "../lib/links";
-import { NUDGE, answerText, isSet, questionsOf, type Draft } from "../lib/questions";
+import { answerText, type Draft, editDraft, isSet, NUDGE, questionsOf } from "../lib/questions";
 import { ago, isAnswered } from "../lib/notices";
 import type { Card } from "../lib/store";
 import { useFeed } from "./notices";
@@ -402,7 +402,7 @@ export default function Page() {
                                 questions={qs}
                                 drafts={mine}
                                 id={`answer-${c.session}`}
-                                onChange={(i, d) => saveDrafts((all) => ({ ...all, [keys[i]]: d }))}
+                                onChange={(i, d) => saveDrafts((all) => editDraft(all, keys[i], d))}
                               />
                             )}
                             {!!c.commands?.length && <Commands commands={c.commands} />}

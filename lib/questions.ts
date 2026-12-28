@@ -10,6 +10,9 @@ export function questionsOf(c: Card): Question[] {
   return [{ question: c.needs ?? "", options, recommend: c.recommend, why: c.why }];
 }
 
+/** Changes one draft and keeps the fields the change doesn't name, so dictated text can't undo a pick made while it runs. */
+export const editDraft = (all: Record<string, Draft>, key: string, change: Draft): Record<string, Draft> => ({ ...all, [key]: { ...all[key], ...change } });
+
 export const isSet = (d?: Draft) => !!(d?.pick || d?.text?.trim());
 
 /** What the session receives: the bare answer for one question, a numbered list for more. */

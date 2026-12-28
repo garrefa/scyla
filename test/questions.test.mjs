@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answerText, questionsOf } from "../lib/questions.ts";
+import { answerText, editDraft, questionsOf } from "../lib/questions.ts";
 
 const q = (question) => ({ question, options: [] });
 
@@ -22,4 +22,12 @@ test("cards written before `questions` still give one", () => {
     { question: "A?", options: [{ answer: "x", means: "" }], recommend: 0, why: "w" },
   ]);
   assert.deepEqual(questionsOf({ session: "s", needs: "A?" }), []);
+});
+
+test("dictated text keeps a pick made after the dictation started, and clearing a pick keeps the text", () => {
+  let all = editDraft({ other: { text: "x" } }, "q", { text: "hello" });
+  all = editDraft(all, "q", { pick: "Yes" });
+  all = editDraft(all, "q", { text: "hello world" });
+  assert.deepEqual(all, { other: { text: "x" }, q: { pick: "Yes", text: "hello world" } });
+  assert.deepEqual(editDraft(all, "q", { pick: undefined }).q, { pick: undefined, text: "hello world" });
 });

@@ -45,7 +45,7 @@ npm run build
 ./start.sh
 ```
 
-It prints `listening http://127.0.0.1:8792/#k=...`. The part after `#k=` is the key, created in `data/.key` (only you can read it) on the first start.
+It prints `listening http://127.0.0.1:8792/#k=...`. The part after `#k=` is the key, created in `data/.key` (only you can read it) on the first start. When the output is not a terminal, as at login with launchd, the line leaves the key out, so it never lands in a log: run `./dashboard url` for the full address.
 
 - Without `DASHBOARD_BIND`, the server listens on `127.0.0.1` only.
 - `DASHBOARD_BIND` lists the addresses to listen on, comma-separated. `127.0.0.1` means this computer only. To open the page from a phone or another computer, set the addresses to listen on, for example `DASHBOARD_BIND=127.0.0.1,192.168.1.20`. The server refuses `0.0.0.0`.

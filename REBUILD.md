@@ -158,7 +158,7 @@ data/                   created at run time; never served
 | `data/done-since` | Time of the last Reset of the done count |
 | `data/flow.db` | The Flow page's history, in SQLite (section 12b), and the last good costs and unreleased list, in its `meta` table |
 | `data/.key` | The owner's key. Mode 600 |
-| `data/server.log` | Output of the website |
+| `data/server.log` | Output of the website, without the key |
 
 Every write goes to a `.tmp` file first and is then renamed, so a reader never sees half a file. Readers skip a card that isn't valid JSON.
 
@@ -470,7 +470,7 @@ Inside a question: its `about`, a closed "Words used here" section, the recommen
 
 Each option shows:
 
-- a button with a circle, the answer, and the tags **Recommended** and **Your choice**. The recommended option has an outline. Clicking a chosen option again clears it
+- a button with a circle, the answer, and the tags **Recommended** and **Your choice**. Only the chosen option has an outline. Clicking a chosen option again clears it
 - what it means
 - on the recommended option, the reason (`why`)
 - closed sections: "Work, impact, cost, pros and cons", "Examples and use cases" (use it when, not when, example), "Sample code" with a Copy button, and "More detail"
@@ -712,7 +712,7 @@ The build folder is shared with the live copy, so restart the live one after bui
 | `test/server.test.mjs` (12) | The built website with the real command, temporary data and a fake `glab`: cards, refused requests, nothing in `data/` served, an answer reaching `wait`, live updates, dismiss, unreleased list, done count, release, and `/docs/` serving only generated pages inside decision-docs |
 | `test/bind.test.mjs` (2) | Unset `DASHBOARD_BIND` listens on `127.0.0.1`; a set `DASHBOARD_BIND` still limits the listen address |
 | `test/notices.test.mjs` (4) | Which cards notify, dismissing one or all, a dismissal ending when the card is rewritten, and old dismissals dropped |
-| `test/questions.test.mjs` (3) | The text sent for one and several questions; older cards |
+| `test/questions.test.mjs` (4) | The text sent for one and several questions; older cards; dictated text keeping a pick |
 | `test/releases.test.mjs` (4) | Each merge request state |
 | `test/procs.test.mjs` (7) | Secrets out of command lines, finding a session's processes, their numbers, the machine widget's rates, sessions and top 5, Linux `/proc` stat lines, Windows snapshot rows, and a live Linux session child |
 | `test/sessioninfo.test.mjs` (1) | Working or idle (subagents and started sessions included), active started sessions (archived ones left out), active subagents (finished ones left out), PRs and open PRs (open, merged, draft, linked only, unknown state) and project of Claude and Codex sessions |
@@ -900,8 +900,8 @@ for (const b of binds) {
     console.error(`cannot listen on ${b}:${port}: ${e.message}`);
     process.exit(1); // launchd restarts us; the address may not be up yet
   });
-  // With the key, so opening the printed address once signs the browser in (under launchd it goes to data/server.log).
-  s.listen(port, b, () => console.log(`listening http://${b.includes(":") ? `[${b}]` : b}:${s.address().port}/#k=${key()}`));
+  // In a terminal, with the key, so opening the printed address once signs the browser in. Never into a log file, which other accounts may read.
+  s.listen(port, b, () => console.log(`listening http://${b.includes(":") ? `[${b}]` : b}:${s.address().port}${process.stdout.isTTY ? `/#k=${key()}` : "  (dashboard url prints it with the key)"}`));
 }
 
 // The Flow page's history grows without anyone looking at it: Claude Code deletes its logs after about a month. A read of the page's data starts the update.
@@ -1154,6 +1154,9 @@ export function questionsOf(c: Card): Question[] {
   return [{ question: c.needs ?? "", options, recommend: c.recommend, why: c.why }];
 }
 
+/** Changes one draft and keeps the fields the change doesn't name, so dictated text can't undo a pick made while it runs. */
+export const editDraft = (all: Record<string, Draft>, key: string, change: Draft): Record<string, Draft> => ({ ...all, [key]: { ...all[key], ...change } });
+
 export const isSet = (d?: Draft) => !!(d?.pick || d?.text?.trim());
 
 /** What the session receives: the bare answer for one question, a numbered list for more. */
@@ -1353,7 +1356,7 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 [data-notices="closed"] .shell:has(.notices) .top { padding-right: 92px; }
 
 /* page */
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-24); padding: var(--oh-space-28) var(--oh-space-20); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; /* the footer makes this fill the window: spare height must not stretch the rows */ gap: var(--oh-space-24); padding: var(--oh-space-28) var(--oh-space-20); }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); /* fill: empty tracks keep each box its size */ gap: var(--oh-space-12); } /* full width; boxes fill a line left to right before starting the next */
 .stat { display: grid; justify-items: center; align-content: center; gap: var(--oh-space-8); min-height: 84px; padding: var(--oh-space-14); border: 0; border-radius: var(--oh-radius-large); background-color: var(--oh-surface); color: var(--oh-text); text-align: center; }
 :is(button, a).stat { cursor: pointer; text-decoration: none; }
