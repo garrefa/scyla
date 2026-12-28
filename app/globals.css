@@ -132,8 +132,6 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-24); padding: var(--oh-space-8) var(--oh-space-14) var(--oh-space-20); }
 .body > .btn { justify-self: start; }
-.block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-8); }
-.label { font: var(--oh-ui); color: var(--oh-muted); }
 /* a straight quote line with square ends: never a one-side border on a rounded box */
 .quote { max-width: 68ch; padding: 2px 0 2px var(--oh-space-16); border-left: 3px solid var(--oh-muted); border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -158,13 +156,12 @@ th { font-weight: 600; color: var(--oh-muted); }
 summary.question-head { cursor: pointer; }
 .question > summary:focus-visible { border-radius: var(--oh-radius-large); }
 .question > summary::-webkit-details-marker { display: none; }
-.question > summary > .icon { margin-top: 3px; color: var(--oh-muted); transition: transform .2s; }
+.question > summary > .icon { margin-top: 6px; color: var(--oh-muted); transition: transform .2s; }
 .question[open] > summary > .icon { transform: rotate(180deg); }
-.num { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 1px solid var(--oh-line); border-radius: var(--oh-radius-pill); font: var(--oh-caption); font-weight: 600; color: var(--oh-muted); }
+.num { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin-top: 3px; border: 1px solid var(--oh-line); border-radius: var(--oh-radius-pill); font: var(--oh-caption); font-weight: 600; color: var(--oh-muted); }
 .num .icon { width: 14px; height: 14px; }
 .set .num { border-color: var(--oh-human); color: var(--oh-human); }
 .qtext { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.qtitle { font: var(--oh-body); font-weight: 600; }
 .qanswer { font: var(--oh-ui); font-weight: 400; color: var(--oh-muted); }
 .set .qanswer { color: var(--oh-human); }
 .question-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-20); padding: 0 var(--oh-space-14) var(--oh-space-14); }
@@ -245,14 +242,15 @@ button.pick { cursor: pointer; }
 /* a card's body: a window that almost fills the page */
 .modal.card-modal { width: min(1100px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; overflow: auto; }
 .card-modal .modal-head { position: sticky; top: 0; z-index: 1; gap: var(--oh-space-14); background: var(--oh-bg); }
-.card-modal .modal-head h2 { font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
+/* titles: ultraviolet at the owner's request (the brand guide keeps section titles in the text colour); option and fold titles stay in the text colour */
+.card-modal :is(.modal-head h2, .section h3, .procs h3, .qtitle) { color: var(--oh-primary); font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
+.card-modal .modal-head h2 { font: 600 1.375rem/1.2 var(--oh-font-display); letter-spacing: -.03em; }
 .card-modal .body { padding: var(--oh-space-8) 0 0; }
 /* the card window is canvas: each section is a surface card (16 px radius, 14 px padding, no border), its rows on canvas */
-.card-modal .body > :is(.procs, .blocks, .block, .subs, .foot, .section, .answer) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.card-modal .body > :is(.procs, .blocks, .subs, .foot, .section, .answer) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
 .card-modal .body > .blocks > * { max-width: 68ch; }
 .card-modal .body > .fold { background: var(--oh-surface); }
-.section { display: grid; gap: var(--oh-space-8); }
-.section h3 { font: var(--oh-ui); }
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-12); }
 .section > .btn { justify-self: start; }
 .section.more { gap: var(--oh-space-8); }
 .section.more > :is(.fold, .subs, .foot) { border-radius: var(--oh-radius-large); background: var(--oh-bg); }
@@ -282,7 +280,6 @@ button.pick { cursor: pointer; }
 .pfacts div { display: grid; gap: 2px; }
 .pfacts dt { font: var(--oh-caption); color: var(--oh-muted); }
 .pfacts dd { font: var(--oh-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.procs h3 { font: var(--oh-ui); font-weight: 600; }
 /* hold-to-confirm (APP-GUIDE): the done count */
 .hold { position: relative; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hold-fill { position: absolute; inset: 0; z-index: -1; transform-origin: left; transform: scaleX(0); background: color-mix(in srgb, var(--oh-text) 12%, transparent); transition: transform var(--oh-motion-fast) var(--oh-ease); }
