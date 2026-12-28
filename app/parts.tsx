@@ -192,8 +192,8 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 export function Commands({ commands }: { commands: string[] }) {
   return (
-    <section className="block">
-      <h4 className="label">{commands.length === 1 ? "Run this command" : "Run these commands in order"}</h4>
+    <section className="section">
+      <h3>{commands.length === 1 ? "Run this command" : "Run these commands in order"}</h3>
       <ol className="commands">
         {commands.map((c, i) => (
           <li key={i}>
