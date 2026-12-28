@@ -83,7 +83,7 @@
     },
     {
       "question": "Should the first version include schedules?",
-      "about": "Email and web addresses share one form. A schedule needs its own, with days, times and a time zone.",
+      "about": "Email and web addresses share one form. A schedule needs its own.\n\n| State | Way in | What the screen needs |\n|---|---|---|\n| ✅ Included | Email | The shared form |\n| ✅ Included | Web address | The shared form |\n| ❓ Your choice | Schedule | A new form with days, times and a time zone |",
       "options": [
         {
           "answer": "Yes, include all three",
