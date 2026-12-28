@@ -18,7 +18,7 @@ const start = (extra) => {
     let out = "";
     server.stdout.on("data", (d) => {
       out += d;
-      const m = out.match(/listening (http:\/\/\S+?)\/#k=/);
+      const m = out.match(/listening (http:\/\/\S+)/);
       if (m) ok(m[1]);
     });
     server.stderr.on("data", (d) => { out += d; });

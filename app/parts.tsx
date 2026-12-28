@@ -231,13 +231,13 @@ function OptionCard({ o, recommended, why, chosen, onPick }: { o: Option; recomm
     <>
       <Icon name={chosen ? "chosen" : "circle"} />
       <span>
-        <Rich text={o.answer} /> {recommended && <em className="tag human">Recommended</em>} {chosen && <em className="tag human">Your choice</em>}
+        <Rich text={o.answer} /> {recommended && <em className="tag">Recommended</em>} {chosen && <em className="tag human">Your choice</em>}
       </span>
     </>
   );
   const facts = !!(o.work || o.impact || o.aws_cost || o.pros?.length || o.cons?.length);
   return (
-    <li className={`option${recommended ? " recommended" : ""}${chosen ? " chosen" : ""}`}>
+    <li className={`option${chosen ? " chosen" : ""}`}>
       <button type="button" className="pick" aria-pressed={chosen} onClick={() => !selecting() && onPick()}>
         {name}
       </button>
@@ -320,7 +320,7 @@ function QuestionBody({ q, draft, id, onChange }: { q: Question; draft?: Draft; 
               recommended={i === rec}
               why={i === rec ? q.why : undefined}
               chosen={chosen}
-              onPick={() => onChange({ ...draft, pick: chosen ? undefined : o.answer })}
+              onPick={() => onChange({ pick: chosen ? undefined : o.answer })}
             />
           );
         })}
@@ -330,7 +330,7 @@ function QuestionBody({ q, draft, id, onChange }: { q: Question; draft?: Draft; 
           id={id}
           label={draft?.pick ? "Add a note (optional)" : "Or write your own answer"}
           value={draft?.text ?? ""}
-          onChange={(text) => onChange({ ...draft, text })}
+          onChange={(text) => onChange({ text })}
         />
       </div>
     </>
