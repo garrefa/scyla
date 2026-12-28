@@ -45,6 +45,12 @@ The Flow page shows how long each step of an issue takes and how often it runs. 
 - One question on the card: `needs` is that question. Several questions: `needs` is a real summary of the ask. Long context belongs on a decision page, not above the questions on the card.
 - **Write only in Simplified Technical English (ASD-STE100).** This applies to all text on the card: `title`, `about`, `needs`, `stops`, `context`, questions, `words`, options, `why`, `background`, link labels and subsession notes. It applies to waiting, working and done cards. Use only approved words, and give each word one meaning. Keep sentences short: 20 words maximum in an instruction, 25 words maximum in a description. Put one instruction in each sentence. Use the active voice, and use the imperative for instructions. Do not leave out articles ("the", "a"). Keep technical names (products, commands, files, fields) as they are. Keep `code`, commands, URLs, issue codes and product names as they are. When the card opens a decision page, still write the card's own `title`, `about` and `needs` in STE; the page skill covers the page text.
 - Every option gives the work (agent hours, files touched), the impact on what is built, the AWS cost per month and one-off (0 when none), pros, cons and when it helps; one option is recommended, with the reason.
+- **Text about three or more items (issues, pull requests, screens) is never one paragraph.** Put each item on its own line, in this order: a state emoji, the state word, the item, the reason.
+  - Use a table when each item has the same facts: `| State | Issue | Why |`. Use a `- ` list when an item needs a longer text.
+  - Put items with the same state together. Use one emoji per state on the whole card, for example ✅ Finished, 🗑️ No longer needed, ⏸️ Not included, ⚠️ Problem. Always write the state word next to the emoji.
+  - Put general text in its own short paragraph before or after the items.
+  - Write each list item or table row on one line of text. A line break inside an item ends the list.
+  - Tables and lists work in `about`, `stops`, context `text`, and an option's `means`, `example` and `note`. They do not work in `needs`, `question`, `work`, `impact`, `pros` or `cons`.
 - `set` replaces the whole card, so send every field each time.
 - Text holds `code`, **bold**, [links](https://...), `- ` lists, `> ` quotes, tables and ``` fences (shown as code with a copy button).
 - Text with quotes, `$` or backticks goes through `set --stdin` (one flag per line, nothing expanded), or through a JSON file.
@@ -55,6 +61,7 @@ The Flow page shows how long each step of an issue takes and how often it runs. 
 - [ ] The title starts with the issue code when the work has one.
 - [ ] Card text is Simplified Technical English (ASD-STE100): approved words, one meaning each, descriptions at most 25 words, instructions at most 20 words, one instruction per sentence, articles kept, every term explained. This includes working and done cards, and `title`, `about` and `needs` when the card opens a decision page.
 - [ ] The card explains itself: situation first, people named by role.
+- [ ] Three or more items are a table or a list, one item per line, each with a state emoji and the state word.
 - [ ] A waiting card reads as situation, where this stops, the question, the recommended option first, then the other options, then context and background.
 - [ ] A waiting card gives each option's work, impact, AWS cost, pros, cons and when it helps, and one recommendation with its reason. A decision-page card stays short and points at the page.
 - [ ] `set` sent every field. No secrets on the card.
