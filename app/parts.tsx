@@ -337,10 +337,17 @@ function QuestionBody({ q, draft, id, onChange }: { q: Question; draft?: Draft; 
   );
 }
 
-/** Every question of a card. One question shows as it is; more become sections that open one after the other. */
+/** Every question of a card. Each is one card; with more than one, they open one after the other. */
 export function Questions({ questions, drafts, id, onChange }: { questions: Question[]; drafts: (Draft | undefined)[]; id: string; onChange: (i: number, d: Draft) => void }) {
   if (questions.length === 1)
-    return <QuestionBody q={questions[0]} draft={drafts[0]} id={`${id}-0`} onChange={(d) => onChange(0, d)} />;
+    return (
+      <section className="question">
+        <h3 className="question-head qtitle"><span className="qtext"><Rich text={questions[0].question} /></span></h3>
+        <div className="question-body">
+          <QuestionBody q={questions[0]} draft={drafts[0]} id={`${id}-0`} onChange={(d) => onChange(0, d)} />
+        </div>
+      </section>
+    );
   function next(e: MouseEvent<HTMLButtonElement>) {
     const here = e.currentTarget.closest("details")!;
     const then = here.parentElement!.nextElementSibling!.querySelector("details")!;
@@ -357,7 +364,7 @@ export function Questions({ questions, drafts, id, onChange }: { questions: Ques
         return (
           <li key={i}>
             <details className={`question${isSet(d) ? " set" : ""}`} open={i === 0}>
-              <summary onClick={(e) => selecting() && e.preventDefault()}>
+              <summary className="question-head" onClick={(e) => selecting() && e.preventDefault()}>
                 <span className="num" aria-hidden="true">
                   {isSet(d) ? <Icon name="check" /> : i + 1}
                 </span>
