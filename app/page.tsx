@@ -393,9 +393,12 @@ export default function Page() {
                               </section>
                             )}
                             {c.decision && (
-                              <button type="button" className="btn quiet" onClick={() => openDoc(c)} aria-haspopup="dialog">
-                                Open the decision page
-                              </button>
+                              <section className="section">
+                                <h3>Decision page</h3>
+                                <button type="button" className="btn quiet" onClick={() => openDoc(c)} aria-haspopup="dialog">
+                                  Open the decision page
+                                </button>
+                              </section>
                             )}
                             {asking && (
                               <Questions

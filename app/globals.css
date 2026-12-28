@@ -150,10 +150,13 @@ table { width: 100%; border-collapse: collapse; font: var(--oh-ui); font-weight:
 th { font-weight: 600; color: var(--oh-muted); }
 :is(th, td).right { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* several questions in one card: numbered sections split by lines, each with its own answer */
-.questions > li { border-top: 1px solid var(--oh-line); }
-.questions > li:last-child { border-bottom: 1px solid var(--oh-line); }
-.question > summary { display: flex; align-items: flex-start; gap: var(--oh-space-12); min-height: 44px; padding: var(--oh-space-14) 0; scroll-margin-top: var(--oh-space-12); cursor: pointer; list-style: none; }
+/* each question is one card that holds its title, description, options and answer. The fill alternates inwards:
+   window canvas, question surface, option canvas, fold surface, code canvas */
+.questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-24); }
+.question { border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.question-head { display: flex; align-items: flex-start; gap: var(--oh-space-12); min-height: 44px; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); scroll-margin-top: 84px; /* clears the sticky window title */ list-style: none; }
+summary.question-head { cursor: pointer; }
+.question > summary:focus-visible { border-radius: var(--oh-radius-large); }
 .question > summary::-webkit-details-marker { display: none; }
 .question > summary > .icon { margin-top: 3px; color: var(--oh-muted); transition: transform .2s; }
 .question[open] > summary > .icon { transform: rotate(180deg); }
@@ -164,7 +167,7 @@ th { font-weight: 600; color: var(--oh-muted); }
 .qtitle { font: var(--oh-body); font-weight: 600; }
 .qanswer { font: var(--oh-ui); font-weight: 400; color: var(--oh-muted); }
 .set .qanswer { color: var(--oh-human); }
-.question-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-24); padding: var(--oh-space-8) 0 var(--oh-space-24); }
+.question-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-20); padding: 0 var(--oh-space-14) var(--oh-space-14); }
 .question-body > .btn { justify-self: end; }
 .question-body > .fold { background: var(--oh-bg); }
 
@@ -176,10 +179,14 @@ th { font-weight: 600; color: var(--oh-muted); }
 .copy:hover { background-color: var(--oh-surface); color: var(--oh-text); }
 .copy.done, .copy.done:hover { color: var(--oh-success); font-weight: 600; }
 
-.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-20); }
-.option { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-14); padding: var(--oh-space-8) var(--oh-space-16) var(--oh-space-16); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-8); }
+.option { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-14); padding: var(--oh-space-8) var(--oh-space-14) var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-bg); }
 .option.chosen { outline: 2px solid var(--oh-human); outline-offset: -2px; }
-.option .fold { background: var(--oh-bg); }
+.option .fold { background: var(--oh-surface); }
+.option > .blocks .cmd { background: var(--oh-surface); }
+.option > .blocks .copy:hover { background-color: var(--oh-bg); }
+.option .fold .cmd .copy:hover { background-color: var(--oh-surface); }
+.question-body > .answer { padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-bg); }
 .pick { display: flex; align-items: flex-start; gap: var(--oh-space-12); width: 100%; min-height: 44px; padding: 10px 0 0; border: 0; background-color: transparent; font: var(--oh-body); font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 button.pick { cursor: pointer; }
 .pick .icon { width: 20px; height: 20px; margin-top: 2px; color: var(--oh-muted); }
@@ -241,13 +248,16 @@ button.pick { cursor: pointer; }
 .card-modal .modal-head h2 { font: var(--oh-body-large); font-weight: 600; overflow-wrap: anywhere; }
 .card-modal .body { padding: var(--oh-space-8) 0 0; }
 /* the card window is canvas: each section is a surface card (16 px radius, 14 px padding, no border), its rows on canvas */
-.card-modal .body > :is(.procs, .blocks, .block, .subs, .foot, .section) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
+.card-modal .body > :is(.procs, .blocks, .block, .subs, .foot, .section, .answer) { max-width: none; padding: var(--oh-space-14); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
 .card-modal .body > .blocks > * { max-width: 68ch; }
 .card-modal .body > .fold { background: var(--oh-surface); }
 .section { display: grid; gap: var(--oh-space-8); }
 .section h3 { font: var(--oh-ui); }
-.section.more { gap: var(--oh-space-12); }
-.section.more > .fold { background: var(--oh-bg); }
+.section > .btn { justify-self: start; }
+.section.more { gap: var(--oh-space-8); }
+.section.more > :is(.fold, .subs, .foot) { border-radius: var(--oh-radius-large); background: var(--oh-bg); }
+.section.more > :is(.subs, .foot) { padding: var(--oh-space-14); }
+.section.more > .fold :is(.cmd, pre) { background: var(--oh-surface); }
 .foot { display: grid; gap: var(--oh-space-8); }
 .foot .links { margin-block: -8px 0; }
 .foot:has(.links:empty) { gap: 0; }
@@ -331,7 +341,6 @@ button.pick { cursor: pointer; }
   /* no room beside the page: the open panel lies over it */
   [data-notices="open"] .notices { position: fixed; right: 0; z-index: 2; width: min(320px, calc(100vw - 28px)); box-shadow: var(--oh-shadow-raised); }
   .page { padding: var(--oh-space-28) var(--oh-space-14); }
-  .option { padding-inline: var(--oh-space-14); }
   .facts > div { grid-template-columns: minmax(0, 1fr); }
   .facts { gap: var(--oh-space-14); }
   .answer .btn { width: 100%; }
