@@ -80,6 +80,8 @@ The command and the website never call each other. They share only the files in 
 | `DASHBOARD_PORT` | `8792` | Both | Website port. `0` picks a free one (tests) |
 | `DASHBOARD_BIND` | `127.0.0.1` | Website | Comma-separated addresses to listen on |
 | `DASHBOARD_GLAB` | `~/.local/share/mise/installs/glab/latest/bin/glab` | Website | Path to `glab` (tests use a fake) |
+| `LINEAR_API_KEY` | None | Website | Reads each issue's parent for "Group by parent". Without it, the page says so when grouping is on |
+| `DASHBOARD_LINEAR` | `https://api.linear.app/graphql` | Website | Linear's address (tests use a fake) |
 | `DASHBOARD_RELEASE_WORKSPACE` | `oh-vekt0r` | Website | The cards' workspace tag for the release project |
 | `DASHBOARD_DOCS` | `../decision-docs` beside the app folder | Both | Where decision pages live: the command checks `--decision` against it, the website serves `/docs/` from it |
 | `DASHBOARD_RELEASE_REPO` | `oddh/vekt0r` | Website | GitLab project for Unreleased and Release |
@@ -328,6 +330,7 @@ Every response has `Cache-Control: no-store`. "Key" means the `X-Dashboard-Key` 
 | `GET /api/done` | No | `count` and `since` |
 | `POST /api/done` | Yes | Resets the count |
 | `GET /api/releases` | No | `states` (by PR address), `workspace`, `unreleased` (a list, or `null` when unknown), `stuck` (reasons by session) and `info` (`{ working, sessions, agents, prs, open, project }` by card, for cards that name their session) |
+| `GET /api/parents` | No | `parents` (`{ issue, title }` by sub-issue code) for the issues on cards, and `error` when Linear could not be read |
 | `GET /api/procs/<card>` | Yes | `procs`: what the card's session runs now (see "Process view") |
 | `GET /api/layout` | No | The widget grid's saved layout: `{ items }`, an ordered list of `{ id, span, hidden? }`, or `null` before the first save |
 | `POST /api/layout` | Yes | Saves `{ items }` to `data/layout.json` after `validLayout` (`lib/layout.ts`): at most 100 items, ids like card names, `span` rounded and kept to 1–6, `hidden` a boolean; 400 otherwise |
@@ -397,6 +400,13 @@ The filter applies to the columns and to Unreleased. Unreleased shows its list f
 ### Columns
 
 The columns are Working, Needs you, then Done. Cards are sorted by `updated`, newest first. Empty columns say "No session is working." or "Nothing finished yet." (in Done, "All finished cards are dismissed." when its counter is above zero); an empty Needs you column says nothing. Grey placeholders show while loading.
+
+**Group by parent**, a chip beside the workspace chips (off at first, kept in the browser as `dashboard-group`), puts sub-issue cards under their parent's card, 20 px further in for each level, up to three (`groupCards` in `lib/parents.ts`).
+
+- Grouping stays inside each column, so the columns keep their meaning and counts. A group stands where its newest card would.
+- A parent with no card in the column is a line of text, `ODD-1: title`, with `· in Working` when another column has its card.
+- Several cards on one issue stay together, above its sub-issues. An indented card says "Sub-issue of ODD-1." to screen readers.
+- The parents come from Linear in one request for all issues on cards, by the card's `issue`. The page asks for them only while grouping is on, when the issues change and every 5 minutes; the server reuses each answer for 5 minutes and keeps the last one when Linear fails. The page then shows the reason above the columns.
 
 The **Done** header also has:
 
@@ -1383,6 +1393,8 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .board h2 .btn { min-height: 32px; padding: 4px var(--oh-space-14); }
 .donecount { display: inline-flex; align-items: center; gap: var(--oh-space-12); margin-left: auto; font: var(--oh-caption); color: var(--oh-muted); }
 .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-12); }
+.parent { font: var(--oh-ui); overflow-wrap: anywhere; } /* a parent issue with no card in this column, above its sub-issues */
+.parent span { font-weight: 400; color: var(--oh-muted); }
 
 /* card: the head is the toggle; the body shows every detail */
 .card { scroll-margin-top: var(--oh-space-12); border-radius: var(--oh-radius-large); background: var(--oh-surface); }
