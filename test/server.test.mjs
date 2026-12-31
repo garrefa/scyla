@@ -1,6 +1,7 @@
 // End to end against the built app (`next build` first): the CLI writes cards, the website reads and answers them.
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -37,11 +38,21 @@ fs.writeFileSync(path.join(data, "outside.html"), `<html data-page-type="decisio
 fs.symlinkSync(path.join(data, "outside.html"), path.join(docs, "proj", "link.html"));
 const env = { ...process.env, DASHBOARD_GLAB: fakeGlab, DASHBOARD_DATA: data, DASHBOARD_DOCS: docs, DASHBOARD_LOGS: path.join(data, "logs"), DASHBOARD_APP_SESSIONS: path.join(data, "app"), DASHBOARD_CODEX_STATE: path.join(data, "codex", "state_5.sqlite"), DASHBOARD_BIND: "127.0.0.1", DASHBOARD_PORT: "0", NEXT_TELEMETRY_DISABLED: "1" };
 const cli = (...args) => execFileSync(path.join(root, "dashboard"), args, { env, encoding: "utf8" });
+// fake Linear: ODD-2 is a sub-issue of ODD-1
+const linear = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (d) => (body += d)).on("end", () => {
+    const ok = req.headers.authorization === "test-key" && JSON.parse(body).variables.ids.includes("ODD-2");
+    res.end(JSON.stringify(ok ? { data: { issues: { nodes: [{ identifier: "ODD-2", parent: { identifier: "ODD-1", title: "Top" } }] } } } : { errors: [{ message: "bad request" }] }));
+  });
+});
 let server, base, key;
 
 before(async () => {
   cli("set", "s-1", "--title", "Pick one", "--status", "waiting", "--about", "Why it matters", "--needs", "A or B?",
     "--option", "A :: one PR", "--option", "B :: two PRs", "--recommend", "1", "--why", "Smaller", "--workspace", "oh-vekt0r");
+  await new Promise((ok) => linear.listen(0, "127.0.0.1", ok));
+  Object.assign(env, { LINEAR_API_KEY: "test-key", DASHBOARD_LINEAR: `http://127.0.0.1:${linear.address().port}` });
   server = spawn(process.execPath, ["server.mjs"], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"] });
   let printed = "";
   base = await new Promise((ok, fail) => {
@@ -57,6 +68,7 @@ before(async () => {
 });
 after(() => {
   server?.kill();
+  linear.close();
   fs.rmSync(data, { recursive: true, force: true });
 });
 
@@ -202,4 +214,13 @@ test("flow: a recorded step and GitLab's merge request meet on the issue, and on
   assert.deepEqual((await get("view=blocked&from=2026-12-01&to=2026-12-23"))[1].rows, []);
   const page = await fetch(base + "/metrics");
   assert.match(await page.text(), /Where every issue stands/);
+});
+
+test("the parents of the issues on cards come from Linear", async () => {
+  cli("set", "sub-1", "--title", "ODD-2: part", "--status", "working", "--issue", "ODD-2");
+  try {
+    assert.deepEqual(await (await fetch(`${base}/api/parents`)).json(), { parents: { "ODD-2": { issue: "ODD-1", title: "Top" } } });
+  } finally {
+    fs.rmSync(path.join(data, "cards", "sub-1.json"));
+  }
 });

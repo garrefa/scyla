@@ -112,6 +112,8 @@ code { padding: 1px 5px; border-radius: var(--oh-radius-small); background: colo
 .board h2 .btn { min-height: 32px; padding: 4px var(--oh-space-14); }
 .donecount { display: inline-flex; align-items: center; gap: var(--oh-space-12); margin-left: auto; font: var(--oh-caption); color: var(--oh-muted); }
 .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oh-space-12); }
+.parent { font: var(--oh-ui); overflow-wrap: anywhere; } /* a parent issue with no card in this column, above its sub-issues */
+.parent span { font-weight: 400; color: var(--oh-muted); }
 
 /* card: the head is the toggle; the body shows every detail */
 .card { scroll-margin-top: var(--oh-space-12); border-radius: var(--oh-radius-large); background: var(--oh-surface); }

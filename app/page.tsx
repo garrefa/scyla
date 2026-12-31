@@ -5,6 +5,7 @@ import type { Info } from "../lib/sessioninfo";
 import { appOf, linkName } from "../lib/links";
 import { answerText, type Draft, editDraft, isSet, NUDGE, questionsOf } from "../lib/questions";
 import { ago, isAnswered } from "../lib/notices";
+import { groupCards, type Parents, type Row } from "../lib/parents";
 import type { Card } from "../lib/store";
 import { useFeed } from "./notices";
 import { CardModal, HoldButton, ProcView } from "./cardparts";
@@ -22,6 +23,7 @@ const COLS: { id: Col; title: string; empty: string }[] = [
 const KEY = "dashboard-key";
 const WS = "dashboard-workspace";
 const DRAFTS = "dashboard-drafts";
+const GROUP = "dashboard-group";
 // drafts belong to a question's text, so a rewritten card never shows an answer to another question
 const draftKey = (session: string, question: string) => `${session}|${question}`;
 
@@ -64,6 +66,9 @@ export default function Page() {
   const [key, setKey] = useState("");
   const [editing, setEditing] = useState(false);
   const [ws, setWs] = useState("all");
+  const [grouped, setGrouped] = useState(false); // sub-issue cards under their parent's card
+  const [parents, setParents] = useState<Parents>({});
+  const [parentsErr, setParentsErr] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [sending, setSending] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -88,6 +93,7 @@ export default function Page() {
     }
     setKey(localStorage.getItem(KEY) ?? "");
     setWs(new URLSearchParams(location.search).get("workspace") || localStorage.getItem(WS) || "all");
+    setGrouped(localStorage.getItem(GROUP) === "on");
     try {
       setDrafts(JSON.parse(localStorage.getItem(DRAFTS) ?? "{}"));
     } catch {}
@@ -126,6 +132,27 @@ export default function Page() {
     };
   }, [prKey]);
 
+  const issueKey = [...new Set(feed.map((c) => c.issue))].sort().join(" ");
+  useEffect(() => {
+    if (!grouped || !loaded) return;
+    let off = false;
+    const load = () =>
+      fetch("/api/parents")
+        .then((r) => r.json())
+        .then((p) => {
+          if (off) return;
+          setParents(p.parents);
+          setParentsErr(p.error ?? "");
+        })
+        .catch(() => !off && setParentsErr("the dashboard did not answer"));
+    load();
+    const i = setInterval(load, 5 * 60_000); // as long as the server keeps an answer
+    return () => {
+      off = true;
+      clearInterval(i);
+    };
+  }, [grouped, loaded, issueKey]);
+
   const workspaces = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of cards) {
@@ -143,6 +170,7 @@ export default function Page() {
     .filter((c) => ws === "all" || (c.workspace || "other") === ws)
     .sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
   const by = (id: Col) => shown.filter((c) => col(c) === id);
+  const rows = (id: Col): Row[] => (grouped ? groupCards(by(id), parents) : by(id).map((card) => ({ card, depth: 0 })));
   // one step per render: show the card's workspace, open the card, then scroll to it
   useEffect(() => {
     if (!target || !loaded) return;
@@ -166,6 +194,11 @@ export default function Page() {
   function pick(w: string) {
     setWs(w);
     localStorage.setItem(WS, w);
+  }
+
+  function group() {
+    setGrouped(!grouped);
+    localStorage.setItem(GROUP, grouped ? "off" : "on");
   }
 
   // kept in this browser until sent, so a reload doesn't lose half-finished answers
@@ -272,6 +305,9 @@ export default function Page() {
               </button>
             ))}
           </nav>
+          <button className="chip" aria-pressed={grouped} onClick={group}>
+            <Icon name="tree" /> Group by parent
+          </button>
           {key && (
             <button className="chip" aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
               <Icon name={editing ? "check" : "pencil"} /> {editing ? "Done editing" : "Edit widgets"}
@@ -281,6 +317,12 @@ export default function Page() {
       {!key && (
         <p className="notice" role="alert">
           No key on this device, so you can read but not answer. Open the address that <code>dashboard url</code> prints.
+        </p>
+      )}
+
+      {grouped && parentsErr && (
+        <p className="notice" role="alert">
+          Could not read parent issues from Linear, so some cards may not be grouped: {parentsErr}.
         </p>
       )}
 
@@ -310,7 +352,16 @@ export default function Page() {
                 </div>
               )}
               {loaded && by(cl.id).length === 0 && cl.empty && <p className="empty">{cl.empty}</p>}
-              {by(cl.id).map((c) => {
+              {rows(cl.id).map(({ card: c, parent, depth }) => {
+                if (!c) {
+                  const at = shown.find((x) => x.issue === parent!.issue); // the parent's card, when another column has it
+                  return (
+                    <p key={`parent-${parent!.issue}`} className="parent">
+                      {parent!.issue}: {parent!.title}
+                      {at && <span> · in {COLS.find((x) => x.id === col(at))!.title}</span>}
+                    </p>
+                  );
+                }
                 const st = col(c);
                 const answered = isAnswered(c);
                 const picked = answered && !!c.picked && String(c.picked) >= String(c.answered);
@@ -337,7 +388,7 @@ export default function Page() {
                 const heading = windowTitle(c, st === "waiting", qs.length);
                 const more = st === "waiting";
                 return (
-                  <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`} data-motion="fade">
+                  <article key={c.session} id={`card-${c.session}`} className={`card ${st}${stuck ? " shake" : ""}`} data-motion="fade" style={depth ? { marginLeft: `calc(${Math.min(depth, 3)} * var(--oh-space-20))` } : undefined}>
                     <button
                       type="button"
                       className="head"
@@ -348,6 +399,7 @@ export default function Page() {
                       <span className="line">
                         <span className={`dot ${st}${idle ? " idle" : ""}`} aria-hidden="true" />
                         {si && st === "working" && <span className="sr-only">{idle ? "Idle." : "Working."}</span>}
+                        {depth > 0 && <span className="sr-only">Sub-issue of {parents[c.issue!].issue}.</span>}
                         <span className="title">{st === "waiting" && c.needs ? c.needs : c.title || c.session}</span>
                         <Icon name="chevron" />
                       </span>
